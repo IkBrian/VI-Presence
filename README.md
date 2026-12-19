@@ -76,13 +76,15 @@ With the default settings:
 | In the game | Line 2 | Line 3 | Corner icon |
 | --- | --- | --- | --- |
 | 🏠 Main menu / loading | In the main menu | | |
-| 🚶 Free roam, on foot | Exploring Leonida | Playing as Jason / Lucia | Jason / Lucia |
-| 🚗 In a car, bike or quad | Driving through Leonida | Playing as Jason / Lucia | Jason / Lucia |
-| 🚁 In a plane, helicopter or blimp | Flying through Leonida | Playing as Jason / Lucia | Jason / Lucia |
-| 🚤 In a boat or canoe | Sailing through Leonida | Playing as Jason / Lucia | Jason / Lucia |
+| 🚶 Free roam, on foot | Exploring Vice City | Playing as Jason / Lucia | Jason / Lucia |
+| 🚗 In a car, bike or quad | Driving through Vice City | Playing as Jason / Lucia | Jason / Lucia |
+| 🚁 In a plane, helicopter or blimp | Flying over Vice City | Playing as Jason / Lucia | Jason / Lucia |
+| 🚤 In a boat or canoe | Sailing through Vice City | Playing as Jason / Lucia | Jason / Lucia |
 | 🚨 Wanted | *(as above)* | Playing as Lucia · ★★★ | Jason / Lucia |
 | 🎯 Mission | Mission: *name* | Playing as Jason / Lucia | Jason / Lucia |
 
+- **Areas:** *Vice City*, *Vice Keys*, *South Coast*, *Port Gellhorn* and *the Northern Mountains*. Anywhere else shows
+  *Leonida*. The area is the one around the closest known spot, so near a border it can be a little off.
 - **Character switch:** the status and icon follow you within about 2 seconds of switching between Jason and Lucia.
 - **Wanted stars:** while you're wanted, line 3 shows one ★ per star. They go away when you lose the cops.
 - **Mission names:** 105 story missions are known by name. Any other mission shows as *On a mission*.
@@ -103,16 +105,34 @@ You can change what your status shows, and you don't need to restart the game fo
 
 To go back to the defaults, delete `VI-Presence.ini`. A fresh one is created the next time the game starts.
 
+### Presets
+
+The quickest way: set `Preset` to one of these names, for example `Preset=driver`.
+
+| Preset | Line 2 | Line 3 |
+| --- | --- | --- |
+| `default` | Driving through Vice City | Playing as Lucia · ★★ |
+| `minimal` | Driving through Vice City | |
+| `clock` | Driving through Vice City | Playing as Lucia · 14:05 · ★★ |
+| `driver` | Driving through Vice City | Bravado Bison · 72 mph · ★★ |
+| `full` | Driving through Vice City · 14:05 | Playing as Lucia · Bravado Bison · 72 mph · ★★ |
+| `streamer` | Driving through Leonida | Playing as Lucia *(never shows where you are)* |
+
+Leave `Preset=` empty to write your own lines instead.
+
 ### What lines 2 and 3 can show
 
-Set `Line2` and `Line3` to one or more of these parts, joined with `+`:
+With `Preset` empty, set `Line2` and `Line3` to one or more of these parts, joined with `+`:
 
 | Part | Shows |
 | --- | --- |
-| `activity` | Exploring / Driving / Flying / Sailing through Leonida, or the mission you're on |
+| `activity` | Exploring / Driving / Flying / Sailing through the area you're in, or the mission you're on |
 | `character` | Playing as Jason / Playing as Lucia |
 | `stars` | Your wanted stars, e.g. ★★★ (nothing while you're not wanted) |
 | `time` | The in-game clock, e.g. 14:05 (or 2:05 PM with `TimeFormat=12h`) |
+| `region` | The area you're in, e.g. Vice City |
+| `vehicle` | The vehicle you're in, e.g. Bravado Bison (nothing on foot) |
+| `speed` | How fast your vehicle goes, e.g. 72 mph (or km/h with `SpeedUnit=kmh`) |
 | anything else | Your own text, shown exactly as you typed it |
 
 Leave a line empty (`Line3=`) to hide it.
@@ -135,6 +155,11 @@ More ideas:
 - `Line3=character` hides your wanted stars.
 - `Line3=character+time` shows *Playing as Lucia · 14:05*.
 - `Line2=activity+stars` puts the stars next to what you're doing.
+- `Line3=vehicle+speed` shows *Bravado Bison · 72 mph* while you drive.
+
+> [!NOTE]
+> **Updating from 1.3.0 or older?** Your old `VI-Presence.ini` still says *Exploring Leonida*. Delete it once to get the new
+> file with the area names, presets and the easier layout, or put `{region}` in your own texts, e.g. `DrivingText=Driving through {region}`.
 
 <details>
 <summary><b>The full default <code>VI-Presence.ini</code></b></summary>
@@ -145,19 +170,22 @@ This is the file you get on first run (the notes are left out here):
 
 ```ini
 [Lines]
+Preset=
 Line2=activity
 Line3=character+stars
 Separator=" · "
 TimeFormat=24h
+SpeedUnit=mph
 
 [Text]
 MenuText=In the main menu
 MissionFormat=Mission: %s
 MissionText=On a mission
-ExploringText=Exploring Leonida
-DrivingText=Driving through Leonida
-FlyingText=Flying through Leonida
-SailingText=Sailing through Leonida
+ExploringText=Exploring {region}
+DrivingText=Driving through {region}
+FlyingText=Flying over {region}
+SailingText=Sailing through {region}
+RegionFallback=Leonida
 JasonText=Playing as Jason
 LuciaText=Playing as Lucia
 StarText=★
@@ -170,7 +198,8 @@ Button2Url=
 ```
 
 - **`Separator`** goes between joined parts. Keep the quotes if it starts or ends with a space.
-- **`[Text]`** has every message, so you can reword anything. In `MissionFormat`, `%s` is the mission name.
+- **`[Text]`** has every message, so you can reword anything. In `MissionFormat`, `%s` is the mission name; `{region}` is
+  the area you're in, and `RegionFallback` is used outside the known areas (and always with `Preset=streamer`).
 - **`[Buttons]`** sets up to two buttons. The URL must start with `https://`. To remove the *Get VI-Presence* button,
   leave its label empty: `Button1Label=`.
 
@@ -180,7 +209,7 @@ Button2Url=
 
 | | |
 | --- | --- |
-| 🗺️ **Region names** | *Exploring Vice City* or *Driving through Hamlet* instead of *Leonida* |
+| 🏘️ **Town names** | *Driving through Hamlet*: the towns inside each area |
 | ⛅ **Weather** | A `weather` part for your status, e.g. *Sunny* or *Thunderstorm* |
 | 📖 **Story progression** | A part that shows how far you are in the story |
 
@@ -252,8 +281,9 @@ Mission titles live in [`missions.h`](missions.h).
 
 ## Credits
 
-- Game memory research and the mission list come from **[VISE](https://github.com/letilav0/VISE)** (MIT). See
-  [`THIRD_PARTY_NOTICES.txt`](THIRD_PARTY_NOTICES.txt).
+- Game memory research, the mission list and the area spots come from **[VISE](https://github.com/letilav0/VISE)** (MIT).
+- Vehicle names come from **[gta6master](https://github.com/oakboat/gta6master)** (MIT).
+- See [`THIRD_PARTY_NOTICES.txt`](THIRD_PARTY_NOTICES.txt) for both licenses.
 - Made by **[IkBrian](https://github.com/IkBrian)**.
 
 ---

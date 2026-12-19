@@ -1,9 +1,11 @@
 // VI-Presence: GTA VI mod that shows GTA VI Rich Presence on Discord.
 // Drop VI-Presence.dll into the "mods" folder beside vodka.exe. Edit settings below, then run build.bat.
 // Game memory layout (GTA VI 1.0.2.1) comes from VISE research (MIT): https://github.com/letilav0/VISE
+// Vehicle names come from gta6master (MIT): https://github.com/oakboat/gta6master
 #include <windows.h>
 #include <string>
 #include <cstdio>
+#include <cmath>
 
 // ---- fixed settings ----
 static const char* AppId         = "1445160676522856458"; // Discord app "Grand Theft Auto VI" (name + icon)
@@ -23,37 +25,62 @@ static const DWORD ClockMs       = 5000;  // the in-game clock moves ~1 minute p
 // Each entry: ini key, the value in use, default, help line written above it in the ini.
 struct Setting { const char* section; const char* key; std::string value; const char* def; const char* help; };
 static Setting Settings[] = {
+    { "Lines", "Preset", "", "",
+        "1. PICK A LOOK\r\n"
+        ";    Type one of these names after Preset= , or leave it empty to write your own lines (step 2).\r\n"
+        ";\r\n"
+        ";    default    Driving through Vice City\r\n"
+        ";               Playing as Lucia \xC2\xB7 \xE2\x98\x85\xE2\x98\x85\r\n"
+        ";\r\n"
+        ";    minimal    Driving through Vice City\r\n"
+        ";\r\n"
+        ";    clock      Driving through Vice City\r\n"
+        ";               Playing as Lucia \xC2\xB7 14:05 \xC2\xB7 \xE2\x98\x85\xE2\x98\x85\r\n"
+        ";\r\n"
+        ";    driver     Driving through Vice City\r\n"
+        ";               Bravado Bison \xC2\xB7 72 mph \xC2\xB7 \xE2\x98\x85\xE2\x98\x85\r\n"
+        ";\r\n"
+        ";    full       Driving through Vice City \xC2\xB7 14:05\r\n"
+        ";               Playing as Lucia \xC2\xB7 Bravado Bison \xC2\xB7 72 mph \xC2\xB7 \xE2\x98\x85\xE2\x98\x85\r\n"
+        ";\r\n"
+        ";    streamer   Driving through Leonida\r\n"
+        ";               Playing as Lucia            (never shows where you are)\r\n"
+        ";\r\n"
+        ";    Example:  Preset=driver" },
     { "Lines", "Line2", "", "activity",
-        "What line 2 and line 3 of your Discord status show. Pick one or more of these parts, joined with +\r\n"
+        "2. OR WRITE YOUR OWN LINES   (only used while Preset is empty)\r\n"
+        ";    Line2 is the top line, Line3 the one below it. Join parts with + , for example  Line3=character+time\r\n"
         ";\r\n"
-        ";   activity    Exploring / Driving / Flying / Sailing through Leonida, or the mission you're on\r\n"
-        ";   character   Playing as Jason / Playing as Lucia\r\n"
-        ";   stars       your wanted stars, e.g. \xE2\x98\x85\xE2\x98\x85\xE2\x98\x85 (shows nothing while you're not wanted)\r\n"
-        ";   time        the in-game clock, e.g. 14:05 (see TimeFormat below)\r\n"
-        ";   your text   anything else is shown exactly as you type it\r\n"
-        ";\r\n"
-        "; Examples:\r\n"
-        ";   Line3=character             Playing as Lucia (wanted stars hidden)\r\n"
-        ";   Line3=character+time        Playing as Lucia \xC2\xB7 14:05\r\n"
-        ";   Line2=activity+time         Driving through Leonida \xC2\xB7 14:05\r\n"
-        ";   Line3=Cruising with the crew\r\n"
-        ";   Line3=                      (nothing after =) hides the line\r\n"
-        ";\r\n"
-        "; Line 2 (default: activity)" },
-    { "Lines", "Line3", "", "character+stars", "Line 3 (default: character+stars)" },
-    { "Lines", "Separator", "", " \xC2\xB7 ", "Put between joined parts (a middle dot by default)." },
-    { "Lines", "TimeFormat", "", "24h", "How 'time' shows the in-game clock: 24h (14:05) or 12h (2:05 PM)." },
-    { "Text", "MenuText", "", "In the main menu", "Line 2 before you're in the game world." },
-    { "Text", "MissionFormat", "", "Mission: %s", "activity while on a known mission; %s is the mission name." },
-    { "Text", "MissionText", "", "On a mission", "activity while on a mission whose name isn't known." },
-    { "Text", "ExploringText", "", "Exploring Leonida", "activity on foot." },
-    { "Text", "DrivingText", "", "Driving through Leonida", "activity in a car, bike or other land vehicle." },
-    { "Text", "FlyingText", "", "Flying through Leonida", "activity in a plane, helicopter or blimp." },
-    { "Text", "SailingText", "", "Sailing through Leonida", "activity in a boat or canoe." },
-    { "Text", "JasonText", "", "Playing as Jason", "character while playing Jason." },
-    { "Text", "LuciaText", "", "Playing as Lucia", "character while playing Lucia." },
-    { "Text", "StarText", "", "\xE2\x98\x85", "stars: shown once per wanted star." },
-    { "Buttons", "Button1Label", "", "Get VI-Presence", "Up to 2 buttons on your card (others see them, you don't). Label up to 32 characters, URL must start with https://.\r\n; To remove the Get VI-Presence button, empty its label: Button1Label=" },
+        ";    activity    Exploring / Driving / Flying / Sailing through Vice City, or the mission you're on\r\n"
+        ";    character   Playing as Jason / Playing as Lucia\r\n"
+        ";    stars       your wanted stars \xE2\x98\x85\xE2\x98\x85\xE2\x98\x85   (nothing while you're not wanted)\r\n"
+        ";    time        the in-game clock, 14:05\r\n"
+        ";    region      the area you're in, Vice City\r\n"
+        ";    vehicle     the vehicle you're in, Bravado Bison   (nothing on foot)\r\n"
+        ";    speed       how fast your vehicle goes, 72 mph\r\n"
+        ";    any other text is shown exactly as you type it:  Line3=Cruising with the crew\r\n"
+        ";    nothing after the = hides the line:  Line3=" },
+    { "Lines", "Line3", "", "character+stars", nullptr },
+    { "Lines", "Separator", "", " \xC2\xB7 ", "3. EXTRAS\r\n;    Separator   what goes between joined parts" },
+    { "Lines", "TimeFormat", "", "24h", ";    TimeFormat  24h (14:05) or 12h (2:05 PM)" },
+    { "Lines", "SpeedUnit", "", "mph", ";    SpeedUnit   mph or kmh" },
+    { "Text", "MenuText", "", "In the main menu",
+        "4. CHANGE THE WORDS   (optional)\r\n"
+        ";    {region} is replaced by the area you're in, %s by the mission name." },
+    { "Text", "MissionFormat", "", "Mission: %s", nullptr },
+    { "Text", "MissionText", "", "On a mission", nullptr },
+    { "Text", "ExploringText", "", "Exploring {region}", nullptr },
+    { "Text", "DrivingText", "", "Driving through {region}", nullptr },
+    { "Text", "FlyingText", "", "Flying over {region}", nullptr },
+    { "Text", "SailingText", "", "Sailing through {region}", nullptr },
+    { "Text", "RegionFallback", "", "Leonida", ";    RegionFallback is used outside the known areas, and always with Preset=streamer." },
+    { "Text", "JasonText", "", "Playing as Jason", nullptr },
+    { "Text", "LuciaText", "", "Playing as Lucia", nullptr },
+    { "Text", "StarText", "", "\xE2\x98\x85", nullptr },
+    { "Buttons", "Button1Label", "", "Get VI-Presence",
+        "5. BUTTONS ON YOUR CARD   (others see them, you don't)\r\n"
+        ";    Label up to 32 characters, the link must start with https://\r\n"
+        ";    To remove the Get VI-Presence button, leave its label empty:  Button1Label=" },
     { "Buttons", "Button1Url", "", "https://github.com/IkBrian/VI-Presence", nullptr },
     { "Buttons", "Button2Label", "", "", nullptr },
     { "Buttons", "Button2Url", "", "", nullptr },
@@ -80,7 +107,15 @@ static const DWORD VehicleColumn = 0x47, VehicleTable = 0x470; // ped's vehicle 
 static const DWORD WantedColumn  = 0x4A, WantedTable  = 0x4A0; // ped's law data: +0x5F2C = wanted level 0..6 (GET_PLAYER_WANTED_LEVEL)
 static const DWORD ClockHoursRva   = 0x03CE3130; // behind GET_CLOCK_HOURS: mov eax,[rip+d]; ret
 static const DWORD ClockMinutesRva = 0x03CE3120; // behind GET_CLOCK_MINUTES: same shape
+// behind _GET_PREV_WEATHER_TYPE_HASH_NAME: mov eax,[rip+d] (index); mov rcx,[rip+d] (weather types, 0x38 each, hash at +0); imul; mov eax,[rcx+rax]; ret.
+// The next index and the blend (f32) follow the previous index (+4, +8), as GET_CURR_WEATHER_STATE reads them.
+static const DWORD WeatherGetterRva = 0x03EB0580;
+// model info by index (what GET_ENTITY_MODEL calls): and ecx,3FFFFFh; ...; bitmap [rip+d]; array [rip+d]; imul ecx,[rip+d] (stride).
+// An entity's +0x20 holds its archetype; the archetype's +0x5C is the model index; the model info's +0x60 the 64-bit model key.
+static const DWORD ModelInfoRva = 0x04E929D0;
 static BYTE* gameBase;
+static BYTE *weatherIndex, *weatherTypes;                                  // i32 prev index (+4 next, +8 blend f32), CWeatherType* array
+static BYTE *modelBitmap, *modelArray, *modelStride;                       // u8 bitmap*, model info** array*, u32 stride
 static BYTE* partnerMgrPtr; // address of the g_PlayerStoryMgr pointer
 static BYTE* missionFlag;   // u8, non-zero while a mission runs
 static BYTE *clockHours, *clockMinutes;                                    // i32 each
@@ -89,6 +124,7 @@ static BYTE *clockHours, *clockMinutes;                                    // i3
 
 static HANDLE pipe = INVALID_HANDLE_VALUE;
 static char logPath[MAX_PATH];
+static char path[MAX_PATH];   // the ini
 static int nonce;
 
 static void Log(const std::string& msg)
@@ -154,8 +190,25 @@ static void ResolveGame(BYTE* base)
     {
         clockHours = rip(h, 2, 6); clockMinutes = rip(m, 2, 6);
     }
+    static const BYTE weatherCode[] = { 0x8B, 0x05, 0, 0, 0, 0, 0x48, 0x8B, 0x0D, 0, 0, 0, 0, 0x48, 0x6B, 0xC0, 0x38, 0x8B, 0x04, 0x01, 0xC3 };
+    static const BYTE modelCode[] = { 0x81, 0xE1, 0xFF, 0xFF, 0x3F, 0x00, 0x81, 0xF9, 0xFF, 0xFF, 0x3F, 0x00, 0x74, 0x3B, 0x48, 0x8B, 0x05, 0, 0, 0, 0,
+        0x89, 0xCA, 0x41, 0x89, 0xC9, 0xC1, 0xEA, 0x03, 0x41, 0x83, 0xE1, 0x07, 0x44, 0x0F, 0xB6, 0x04, 0x10, 0x48, 0x8B, 0x05, 0, 0, 0, 0,
+        0x48, 0x85, 0xC0, 0x0F, 0x94, 0xC2, 0x45, 0x0F, 0xA3, 0xC8, 0x73, 0x17, 0x84, 0xD2, 0x75, 0x17, 0x0F, 0xAF, 0x0D, 0, 0, 0, 0,
+        0x48, 0x8B, 0x04, 0x08, 0xC3 };
+    // the bytes must match exactly, except the rip offsets (the zeros above, which never are 0 in the game)
+    auto same = [](BYTE* at, const BYTE* code, size_t n) {
+        BYTE b[80];
+        if (n > sizeof b || !SafeCopy(b, at, n)) return false;
+        for (size_t i = 0; i < n; i++) if (code[i] && b[i] != code[i]) return false;
+        return true;
+    };
+    BYTE* w = base + WeatherGetterRva;
+    if (same(w, weatherCode, sizeof weatherCode)) { weatherIndex = rip(w, 2, 6); weatherTypes = rip(w, 9, 13); }
+    BYTE* mi = base + ModelInfoRva;
+    if (same(mi, modelCode, sizeof modelCode)) { modelBitmap = rip(mi, 17, 21); modelArray = rip(mi, 41, 45); modelStride = rip(mi, 64, 68); }
     Log(std::string("game found; character ") + (partnerMgrPtr ? "ok" : "NOT matched") + ", mission flag " + (missionFlag ? "ok" : "NOT matched")
-        + ", clock " + (clockHours ? "ok" : "NOT matched"));
+        + ", clock " + (clockHours ? "ok" : "NOT matched") + ", weather " + (weatherIndex ? "ok" : "NOT matched")
+        + ", vehicle models " + (modelArray ? "ok" : "NOT matched"));
 }
 
 // The game stores the *partner* protagonist; the one you play is the other one. 'J', 'L' or 0.
@@ -202,8 +255,82 @@ static BYTE* Component(BYTE* entity, DWORD column, DWORD table)
     return (BYTE*)(base + slot * size);
 }
 
+// World position of an entity: +0x70 holds a local x,y,z (floats) plus a 32 m tile x,y (int16 at +0xC/+0xE),
+// combined as GET_ENTITY_COORDS does (0x04DC3790: local + 32 * tile; z is used as is).
+static bool Position(BYTE* entity, float out[3])
+{
+    BYTE b[16]; float x, y, z; short tx, ty;
+    if (!SafeCopy(b, entity + 0x70, 16)) return false;
+    memcpy(&x, b, 4); memcpy(&y, b + 4, 4); memcpy(&z, b + 8, 4); memcpy(&tx, b + 12, 2); memcpy(&ty, b + 14, 2);
+    out[0] = x + 32.0f * tx; out[1] = y + 32.0f * ty; out[2] = z;
+    for (int i = 0; i < 3; i++) if (!(out[i] > -60000 && out[i] < 60000)) return false;  // also rejects NaN
+    return true;
+}
+
+// 64-bit model key of an entity (what GET_ENTITY_MODEL returns), or 0.
+static UINT64 ModelKey(BYTE* entity)
+{
+    BYTE *archetype = nullptr, *bitmap = nullptr, *array = nullptr, *info = nullptr; DWORD index = 0, stride = 0; BYTE bits = 0; UINT64 key = 0;
+    if (!modelArray || !SafeCopy(&archetype, entity + 0x20, 8) || !archetype || !SafeCopy(&index, archetype + 0x5C, 4)) return 0;
+    index &= 0x3FFFFF;
+    if (index == 0x3FFFFF || !SafeCopy(&bitmap, modelBitmap, 8) || !bitmap || !SafeCopy(&bits, bitmap + (index >> 3), 1) ||
+        !(bits >> (index & 7) & 1) || !SafeCopy(&array, modelArray, 8) || !array || !SafeCopy(&stride, modelStride, 4) ||
+        !SafeCopy(&info, array + (DWORD)(index * stride), 8) || !info || !SafeCopy(&key, info + 0x60, 8)) return 0;
+    return key;
+}
+
+#include "vehicles.h"
+static const char* VehicleName(UINT64 key)
+{
+    for (auto& v : Vehicles) if (v.model == key) return v.name;
+    return "";
+}
+
+// Coarse areas: each place below names the area around it, and you're in the area of the closest one within MaxAreaMetres.
+// The places and their area names are VISE's Leonida tour stops (scripts/examples/leonida_tour.luau, MIT); see THIRD_PARTY_NOTICES.txt.
+// shortcut: nearest-place guess, so borders are rough; swap in real area outlines if an MIT-licensed set ever appears.
+static const struct { float x, y; const char* area; } Places[] = {
+    { -1102.2f,   789.8f, "Vice City" },   { -488.0f,  1252.0f, "Vice City" },  { -16.9f, -905.0f, "Vice City" },
+    {   123.0f, -1631.7f, "Vice City" },   { -2275.6f, -5709.0f, "Vice Keys" }, { -998.3f, -5725.0f, "Vice Keys" },
+    { -3066.6f, -3686.3f, "South Coast" }, { -4495.0f, -3739.0f, "South Coast" },
+    { -6373.7f,  3844.0f, "Port Gellhorn" }, { -2868.0f, 6081.0f, "the Northern Mountains" },
+};
+static const float MaxAreaMetres = 3500;
+static const char* AreaAt(const float p[3])
+{
+    const char* best = ""; float bestD = MaxAreaMetres * MaxAreaMetres;
+    for (auto& pl : Places)
+    {
+        float dx = p[0] - pl.x, dy = p[1] - pl.y, d = dx * dx + dy * dy;
+        if (d < bestD) { bestD = d; best = pl.area; }
+    }
+    return best;
+}
+
+// Weather names VISE lists as loaded in 1.0.2.1 (scripts/lib/world_helpers.luau, MIT); the game stores only their joaat hashes.
+static const char* WeatherNames[][2] = {
+    { "sun", "Sun" }, { "sunny", "Sunny" }, { "clear", "Clear" }, { "extrasunny", "Extra Sunny" }, { "clouds", "Clouds" },
+    { "cloudy", "Cloudy" }, { "overcast", "Overcast" }, { "drizzle", "Drizzle" }, { "rain", "Rain" }, { "hail", "Hail" },
+    { "thunder", "Thunder" }, { "thunderstorm", "Thunderstorm" }, { "hurricane", "Hurricane" }, { "wind", "Windy" },
+    { "fog", "Fog" }, { "foggy", "Foggy" }, { "misty", "Misty" }, { "smog", "Smog" }, { "snow", "Snow" },
+};
+static DWORD Joaat(const char* s);
+// The weather you mostly see: the next type once the blend is past half way. "" for a type not in the list above.
+static const char* WeatherName()
+{
+    int idx[2] = { -1, -1 }; float blend = 0; BYTE* types = nullptr; DWORD hash = 0;
+    if (!weatherIndex || !SafeCopy(idx, weatherIndex, 8) || !SafeCopy(&blend, weatherIndex + 8, 4)) return "";
+    int i = blend > 0.5f ? idx[1] : idx[0];
+    if (i < 0 || i > 255 || !SafeCopy(&types, weatherTypes, 8) || !types || !SafeCopy(&hash, types + i * 0x38, 4)) return "";
+    for (auto& w : WeatherNames) if (Joaat(w[0]) == hash) return w[1];
+    static DWORD logged[16]; static int n;  // each unknown type once, so the real names can be worked out from a player's log
+    bool seen = false; for (int k = 0; k < n; k++) seen |= logged[k] == hash;
+    if (!seen && n < 16) { logged[n++] = hash; char b[64]; snprintf(b, sizeof b, "weather: unknown type 0x%08X (slot %d)", hash, i); Log(b); }
+    return "";
+}
+
 enum class Travel { Foot, Drive, Fly, Sail };
-struct Player { Travel travel; int wanted; };
+struct Player { Travel travel; int wanted; bool placed; float pos[3]; BYTE* vehicle; UINT64 model; };
 
 static Player ReadPlayer()
 {
@@ -218,11 +345,28 @@ static Player ReadPlayer()
             BYTE type = 0;  // CVehicle +0xFA: 1 plane, 5 heli, 6 blimp, 9..11 boats (what IS_PED_IN_ANY_BOAT reads)
             SafeCopy(&type, vehicle + 0xFA, 1);
             pl.travel = type == 1 || type == 5 || type == 6 ? Travel::Fly : type >= 9 && type <= 11 ? Travel::Sail : Travel::Drive;
+            pl.vehicle = vehicle; pl.model = ModelKey(vehicle);
         }
     }
+    pl.placed = Position(pl.vehicle ? pl.vehicle : ped, pl.pos);  // a seated ped's position is its vehicle's (0x00350210)
     if (BYTE* law = Component(ped, WantedColumn, WantedTable))
         if (!SafeCopy(&pl.wanted, law + 0x5F2C, 4) || pl.wanted < 0 || pl.wanted > 6) pl.wanted = 0;
     return pl;
+}
+
+// Vehicle speed in m/s from how far it moved since the last poll; -1 when unknown (on foot, new vehicle, teleport).
+static float VehicleSpeed(const Player& pl)
+{
+    static BYTE* lastVehicle; static float last[3]; static DWORD lastTick;
+    DWORD now = GetTickCount(); float speed = -1;
+    if (pl.vehicle && pl.placed && pl.vehicle == lastVehicle && now - lastTick >= 500)
+    {
+        float dx = pl.pos[0] - last[0], dy = pl.pos[1] - last[1], dz = pl.pos[2] - last[2];
+        speed = sqrtf(dx * dx + dy * dy + dz * dz) / ((now - lastTick) / 1000.0f);
+        if (speed > 250) speed = -1;  // ~900 km/h: a teleport or a load, not driving
+    }
+    lastVehicle = pl.placed ? pl.vehicle : nullptr; memcpy(last, pl.pos, sizeof last); lastTick = now;
+    return speed;
 }
 
 // "14:05" / "2:05 PM", or "" if the clock can't be read.
@@ -239,6 +383,25 @@ static std::string ClockText()
 }
 
 
+// The parts that aren't passed in: filled by Read() each poll. speed changes all the time, so like the clock it is left out of the key.
+static struct { std::string region, vehicle, speed, weather; } extra;
+
+// Line 2 / line 3 setting, or the chosen preset's.
+static std::string LineSpec(int line)
+{
+    static const char* presets[][3] = {
+        { "default",  "activity", "character+stars" },
+        { "minimal",  "activity", "" },
+        { "clock",    "activity", "character+time+stars" },
+        { "driver",   "activity", "vehicle+speed+stars" },
+        { "full",     "activity+time", "character+vehicle+speed+stars" },
+        { "streamer", "activity", "character" },
+    };
+    std::string preset = Get("Preset"); for (char& c : preset) if (c >= 'A' && c <= 'Z') c += 32;
+    for (auto& p : presets) if (preset == p[0]) return p[line == 2 ? 1 : 2];
+    return Get(line == 2 ? "Line2" : "Line3");
+}
+
 // Builds one line from a setting like "character+stars": known parts are filled in, anything else is shown as typed.
 static std::string BuildLine(const std::string& spec, const std::string& activity, const std::string& character, int wanted)
 {
@@ -249,7 +412,9 @@ static std::string BuildLine(const std::string& spec, const std::string& activit
         while (!part.empty() && part.back() == ' ') part.pop_back();   // allow "character + stars"
         while (!part.empty() && part[0] == ' ') part.erase(0, 1);
         std::string k = part; for (char& c : k) if (c >= 'A' && c <= 'Z') c += 32;
-        std::string text = k == "activity" ? activity : k == "character" ? character : k == "time" ? ClockText() : part;
+        std::string text = k == "activity" ? activity : k == "character" ? character : k == "time" ? ClockText()
+            : k == "region" ? extra.region : k == "vehicle" ? extra.vehicle : k == "speed" ? (clockHidden ? "" : extra.speed)
+            : k == "weather" ? extra.weather : part;
         if (k == "stars") { text.clear(); for (int s = 0; s < wanted; s++) text += Get("StarText"); }
         if (!text.empty()) out += (out.empty() ? "" : Get("Separator")) + text;
         part.clear();
@@ -265,8 +430,21 @@ static Presence Read()
     char who = gameBase ? Character() : 0;
     if (!who) return { Get("MenuText"), "", "", "", Get("MenuText") }; // no protagonist yet = main menu (or a loading screen)
     Player pl = ReadPlayer();
+    bool streamer = _stricmp(Get("Preset").c_str(), "streamer") == 0;
+    extra.region = pl.placed && !streamer ? AreaAt(pl.pos) : "";
+    extra.vehicle = VehicleName(pl.model);
+    extra.weather = WeatherName();
+    float speed = VehicleSpeed(pl);
+    extra.speed.clear();
+    if (speed >= 0)
+    {
+        bool kmh = _stricmp(Get("SpeedUnit").c_str(), "kmh") == 0 || _stricmp(Get("SpeedUnit").c_str(), "km/h") == 0;
+        extra.speed = std::to_string((int)lroundf(speed * (kmh ? 3.6f : 2.23694f))) + (kmh ? " km/h" : " mph");
+    }
     std::string activity = Get(pl.travel == Travel::Fly ? "FlyingText" : pl.travel == Travel::Sail ? "SailingText"
         : pl.travel == Travel::Drive ? "DrivingText" : "ExploringText");
+    for (size_t at; (at = activity.find("{region}")) != std::string::npos; )
+        activity.replace(at, 8, extra.region.empty() ? Get("RegionFallback") : extra.region);
     BYTE onMission = 0;
     if (missionFlag && SafeCopy(&onMission, missionFlag, 1) && onMission)
     {
@@ -276,10 +454,10 @@ static Presence Read()
         if (*name && at != std::string::npos) activity.replace(at, 2, name);
     }
     const std::string& character = Get(who == 'J' ? "JasonText" : "LuciaText");
-    Presence p{ BuildLine(Get("Line2"), activity, character, pl.wanted), BuildLine(Get("Line3"), activity, character, pl.wanted),
+    Presence p{ BuildLine(LineSpec(2), activity, character, pl.wanted), BuildLine(LineSpec(3), activity, character, pl.wanted),
                 who == 'J' ? JasonImage : LuciaImage, who == 'J' ? JasonName : LuciaName };
     clockHidden = true;
-    p.key = BuildLine(Get("Line2"), activity, character, pl.wanted) + " | " + BuildLine(Get("Line3"), activity, character, pl.wanted);
+    p.key = BuildLine(LineSpec(2), activity, character, pl.wanted) + " | " + BuildLine(LineSpec(3), activity, character, pl.wanted);
     clockHidden = false;
     return p;
 }
@@ -399,7 +577,7 @@ static long long ProcessStartUnixMs()
 }
 
 // Reads VI-Presence.ini (beside the DLL); writes it with the defaults first if it doesn't exist.
-static char path[MAX_PATH];   // the ini
+
 static FILETIME iniTime;      // its last-write time when it was read, to notice saves
 static void LoadSettings()
 {
@@ -408,11 +586,14 @@ static void LoadSettings()
     if (GetFileAttributesA(path) == INVALID_FILE_ATTRIBUTES)
     {
         // First line is a comment, so a UTF-8 BOM added by an editor can't break the first [section].
-        std::string ini = "; VI-Presence settings. Changes apply a few seconds after you save this file.\r\n", section;
+        std::string ini = "; ===== VI-Presence settings =====\r\n"
+            "; Save this file and your Discord status changes within a few seconds, even while you play.\r\n"
+            "; Lines starting with ; are notes. Delete this file to get all defaults back.\r\n", section;
         for (auto& s : Settings)
         {
             if (section != s.section) { section = s.section; ini += "\r\n[" + section + "]\r\n"; }
-            if (s.help) ini += std::string("; ") + s.help + "\r\n";
+            if (s.help && *s.help == ';') ini += std::string(s.help) + "\r\n";  // a note that belongs to the step above
+            else if (s.help) ini += std::string(ini.compare(ini.size() - 3, 3, "]\r\n") ? "\r\n" : "") + "; " + s.help + "\r\n";
             std::string v = s.def;  // quoted when it starts or ends with a space, which Windows would trim otherwise
             ini += std::string(s.key) + "=" + (!v.empty() && (v[0] == ' ' || v.back() == ' ') ? "\"" + v + "\"" : v) + "\r\n";
         }
@@ -426,7 +607,7 @@ static void LoadSettings()
         s.value = b;
     }
     WIN32_FILE_ATTRIBUTE_DATA a; if (GetFileAttributesExA(path, GetFileExInfoStandard, &a)) iniTime = a.ftLastWriteTime;
-    Log("settings: Line2=" + Get("Line2") + ", Line3=" + Get("Line3"));
+    Log("settings: Preset=" + Get("Preset") + ", Line2=" + LineSpec(2) + ", Line3=" + LineSpec(3));
 }
 
 static DWORD WINAPI Run(LPVOID)
@@ -441,6 +622,11 @@ static DWORD WINAPI Run(LPVOID)
             && BuildLine("stars", "x", "y", 0).empty() && BuildLine("", "x", "y", 3).empty()
             && Clip("x").empty() && Clip(std::string(130, 'a')).size() == 128 && Clip("ab\xE2\x98\x85\xE2\x98\x85", 3) == "ab" && Clip("ab\xE2\x98\x85\xE2\x98\x85", 6) == "ab\xE2\x98\x85"
             && j == ",\"k\":\"a\\\"b\\\\c \"";
+        float vc[3] = { -1100, 800, 5 }, keys[3] = { -1500, -5700, 3 }, sea[3] = { 9000, 9000, 0 };
+        extra.vehicle = "Banshee"; extra.speed = "87 mph";
+        ok = ok && !strcmp(AreaAt(vc), "Vice City") && !strcmp(AreaAt(keys), "Vice Keys") && !*AreaAt(sea)
+            && BuildLine("vehicle+speed", "x", "y", 0) == "Banshee" + sep + "87 mph";
+        extra = {};
         Log(ok ? "self-check ok" : "BUG: line builder self-check failed");
     }
     long long start = ProcessStartUnixMs();
