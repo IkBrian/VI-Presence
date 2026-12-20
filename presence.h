@@ -1,0 +1,45 @@
+// Shared by VI-Presence.cpp (reads the game, talks to Discord) and menu.cpp (the F12 settings window).
+#pragma once
+#include <string>
+
+// Everything a status line can show, as read from the game on the last poll.
+struct Parts
+{
+    bool inGame = false;                    // false: main menu or loading screen
+    char who = 0;                           // 'J' or 'L'
+    std::string activity, activityHidden;   // the activity text; the same with the area left out (Preset=streamer)
+    std::string character, region, place, vehicle, weather;
+    int hour = -1, minute = -1, wanted = 0; // in-game clock (-1 = unknown), wanted stars
+    float speed = -1;                       // vehicle speed in m/s, -1 = none
+};
+
+// How parts are written out: what the player picked in the settings.
+struct LineStyle
+{
+    std::string separator, star;
+    bool twelveHour = false, kmh = false;
+    bool hideArea = false;     // Preset=streamer: never say where you are
+    bool changing = true;      // false leaves out the clock and speed (they change all the time)
+};
+
+// One status line from a spec like "character+time": known parts are filled in, anything else is shown as typed.
+std::string BuildLine(const std::string& spec, const Parts& p, const LineStyle& s);
+// A preset's spec for line 2 or 3, or nullptr if the name isn't a preset.
+const char* PresetLine(const std::string& preset, int line);
+extern const char* const Presets[];  // the preset names, in menu order
+extern const int PresetCount;
+
+std::string SettingValue(const char* key);                               // thread-safe read of a loaded setting
+void SaveSetting(const char* section, const char* key, std::string value); // writes the ini; the game thread reloads it
+const char* SettingsPath();
+std::string GameTitle(bool withPc);  // "Grand Theft Auto VI (PC)", or without " (PC)"
+Parts LastParts();                                                         // what the game thread read last
+long long StartUnixMs();                                                   // when the game started (Discord's timer)
+void Log(const std::string& line);
+
+extern const char *LargeImage, *JasonImage, *LuciaImage;
+extern const char *LargeText, *JasonName, *LuciaName;
+
+void StartMenu();  // menu.cpp: starts the window thread (F12 opens the window)
+bool MenuOpen();
+void OpenMenu(int page = 0);  // opens it now, on page 0 Look / 1 Lines / 2 Options (Test)

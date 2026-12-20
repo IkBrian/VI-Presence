@@ -6,16 +6,17 @@
 #include <string>
 #include <cstdio>
 #include <cmath>
+#include "presence.h"
 
 // ---- fixed settings ----
 static const char* AppId         = "1445160676522856458"; // Discord app "Grand Theft Auto VI" (name + icon)
-static const char* Name          = "Grand Theft Auto VI (PC)"; // Discord may ignore this and show the app name
-static const char* LargeImage    = "https://cdn.discordapp.com/app-icons/1445160676522856458/251322eb2a778edc62ecce8d791e3701.png?size=512";
-static const char* LargeText     = "Grand Theft Auto VI";
-static const char* JasonImage    = "https://raw.githubusercontent.com/IkBrian/VI-Presence/main/images/jason.png"; // bottom-right badge while playing Jason: https:// URL of a jpg/png, "" = none
-static const char* LuciaImage    = "https://raw.githubusercontent.com/IkBrian/VI-Presence/main/images/lucia.png"; // same, for Lucia
-static const char* JasonName     = "Jason Duval";        // badge hover text
-static const char* LuciaName     = "Lucia Caminos";
+static const char* Name          = "Grand Theft Auto VI (PC)"; // the game title on the card; ShowPC=no leaves out " (PC)"
+const char* LargeImage    = "https://cdn.discordapp.com/app-icons/1445160676522856458/251322eb2a778edc62ecce8d791e3701.png?size=512";
+const char* LargeText     = "Grand Theft Auto VI";
+const char* JasonImage    = "https://raw.githubusercontent.com/IkBrian/VI-Presence/main/images/jason.png"; // bottom-right badge while playing Jason: https:// URL of a jpg/png, "" = none
+const char* LuciaImage    = "https://raw.githubusercontent.com/IkBrian/VI-Presence/main/images/lucia.png"; // same, for Lucia
+const char* JasonName     = "Jason Duval";        // badge hover text
+const char* LuciaName     = "Lucia Caminos";
 static const DWORD PollMs        = 2000;  // how often the game is checked for changes
 static const DWORD RefreshMs     = 15000; // resend at least this often; also reconnects after a Discord restart
 static const DWORD ClockMs       = 5000;  // the in-game clock moves ~1 minute per 2 s: resend it at most this often (Discord allows ~5 per 20 s)
@@ -51,28 +52,34 @@ static Setting Settings[] = {
         "2. OR WRITE YOUR OWN LINES   (only used while Preset is empty)\r\n"
         ";    Line2 is the top line, Line3 the one below it. Join parts with + , for example  Line3=character+time\r\n"
         ";\r\n"
-        ";    activity    Exploring / Driving / Flying / Sailing through Vice City, or the mission you're on\r\n"
+        ";    activity    Exploring / Driving / Riding / Cycling / Flying / Sailing / Swimming, or the mission you're on\r\n"
         ";    character   Playing as Jason / Playing as Lucia\r\n"
         ";    stars       your wanted stars \xE2\x98\x85\xE2\x98\x85\xE2\x98\x85   (nothing while you're not wanted)\r\n"
         ";    time        the in-game clock, 14:05\r\n"
-        ";    region      the area you're in, Vice City\r\n"
+        ";    region      the town or area you're in, Vice City / Hamlet / Port Gellhorn   (the water on a boat)\r\n"
+        ";    place       the neighborhood or island, Bayside / Ocean Beach   (the town where there's none)\r\n"
         ";    vehicle     the vehicle you're in, Bravado Bison   (nothing on foot)\r\n"
         ";    speed       how fast your vehicle goes, 72 mph\r\n"
+        ";    weather     the weather, Sunny / Rainy / Thunderstorm / Hurricane\r\n"
         ";    any other text is shown exactly as you type it:  Line3=Cruising with the crew\r\n"
         ";    nothing after the = hides the line:  Line3=" },
     { "Lines", "Line3", "", "character+stars", nullptr },
     { "Lines", "Separator", "", " \xC2\xB7 ", "3. EXTRAS\r\n;    Separator   what goes between joined parts" },
     { "Lines", "TimeFormat", "", "24h", ";    TimeFormat  24h (14:05) or 12h (2:05 PM)" },
     { "Lines", "SpeedUnit", "", "mph", ";    SpeedUnit   mph or kmh" },
+    { "Lines", "ShowPC", "", "yes", ";    ShowPC      yes: Grand Theft Auto VI (PC)   no: Grand Theft Auto VI" },
     { "Text", "MenuText", "", "In the main menu",
         "4. CHANGE THE WORDS   (optional)\r\n"
-        ";    {region} is replaced by the area you're in, %s by the mission name." },
+        ";    {region} is replaced by the town or area you're in, {place} by the neighborhood, %s by the mission name." },
     { "Text", "MissionFormat", "", "Mission: %s", nullptr },
     { "Text", "MissionText", "", "On a mission", nullptr },
     { "Text", "ExploringText", "", "Exploring {region}", nullptr },
     { "Text", "DrivingText", "", "Driving through {region}", nullptr },
     { "Text", "FlyingText", "", "Flying over {region}", nullptr },
     { "Text", "SailingText", "", "Sailing through {region}", nullptr },
+    { "Text", "RidingText", "", "Riding through {region}", nullptr },
+    { "Text", "CyclingText", "", "Cycling through {region}", nullptr },
+    { "Text", "SwimmingText", "", "Swimming in {region}", nullptr },
     { "Text", "RegionFallback", "", "Leonida", ";    RegionFallback is used outside the known areas, and always with Preset=streamer." },
     { "Text", "JasonText", "", "Playing as Jason", nullptr },
     { "Text", "LuciaText", "", "Playing as Lucia", nullptr },
@@ -127,7 +134,7 @@ static char logPath[MAX_PATH];
 static char path[MAX_PATH];   // the ini
 static int nonce;
 
-static void Log(const std::string& msg)
+void Log(const std::string& msg)
 {
     HANDLE f = CreateFileA(logPath, FILE_APPEND_DATA, FILE_SHARE_READ, nullptr, OPEN_ALWAYS, 0, nullptr);
     if (f == INVALID_HANDLE_VALUE) return;
@@ -285,51 +292,55 @@ static const char* VehicleName(UINT64 key)
     for (auto& v : Vehicles) if (v.model == key) return v.name;
     return "";
 }
-
-// Coarse areas: each place below names the area around it, and you're in the area of the closest one within MaxAreaMetres.
-// The places and their area names are VISE's Leonida tour stops (scripts/examples/leonida_tour.luau, MIT); see THIRD_PARTY_NOTICES.txt.
-// shortcut: nearest-place guess, so borders are rough; swap in real area outlines if an MIT-licensed set ever appears.
-static const struct { float x, y; const char* area; } Places[] = {
-    { -1102.2f,   789.8f, "Vice City" },   { -488.0f,  1252.0f, "Vice City" },  { -16.9f, -905.0f, "Vice City" },
-    {   123.0f, -1631.7f, "Vice City" },   { -2275.6f, -5709.0f, "Vice Keys" }, { -998.3f, -5725.0f, "Vice Keys" },
-    { -3066.6f, -3686.3f, "South Coast" }, { -4495.0f, -3739.0f, "South Coast" },
-    { -6373.7f,  3844.0f, "Port Gellhorn" }, { -2868.0f, 6081.0f, "the Northern Mountains" },
-};
-static const float MaxAreaMetres = 3500;
-static const char* AreaAt(const float p[3])
+static char VehicleKind(UINT64 key)  // 'R' motorcycle/quad, 'C' bicycle, 0 anything else
 {
-    const char* best = ""; float bestD = MaxAreaMetres * MaxAreaMetres;
-    for (auto& pl : Places)
-    {
-        float dx = p[0] - pl.x, dy = p[1] - pl.y, d = dx * dx + dy * dy;
-        if (d < bestD) { bestD = d; best = pl.area; }
-    }
-    return best;
+    for (auto& v : Vehicles) if (v.model == key) return v.kind;
+    return 0;
 }
 
-// Weather names VISE lists as loaded in 1.0.2.1 (scripts/lib/world_helpers.luau, MIT); the game stores only their joaat hashes.
-static const char* WeatherNames[][2] = {
-    { "sun", "Sun" }, { "sunny", "Sunny" }, { "clear", "Clear" }, { "extrasunny", "Extra Sunny" }, { "clouds", "Clouds" },
-    { "cloudy", "Cloudy" }, { "overcast", "Overcast" }, { "drizzle", "Drizzle" }, { "rain", "Rain" }, { "hail", "Hail" },
-    { "thunder", "Thunder" }, { "thunderstorm", "Thunderstorm" }, { "hurricane", "Hurricane" }, { "wind", "Windy" },
-    { "fog", "Fog" }, { "foggy", "Foggy" }, { "misty", "Misty" }, { "smog", "Smog" }, { "snow", "Snow" },
-};
-static DWORD Joaat(const char* s);
-// The weather you mostly see: the next type once the blend is past half way. "" for a type not in the list above.
+#include "regions.h"
+// Where you are on the map: the first region of each kind whose outline holds the point (Regions is sorted best-first).
+struct Where { const char *area = "", *place = "", *water = ""; };
+static Where WhereAt(const float p[3])
+{
+    Where w;
+    for (auto& r : Regions)
+    {
+        const char*& slot = r.kind == 'A' ? w.area : r.kind == 'P' ? w.place : w.water;
+        if (*slot || p[0] < r.minX || p[0] > r.maxX || p[1] < r.minY || p[1] > r.maxY) continue;
+        bool in = false;  // even-odd ray cast
+        for (int i = 0, j = r.count - 1; i < r.count; j = i++)
+        {
+            const float *a = RegionPoints[r.first + i], *b = RegionPoints[r.first + j];
+            if ((a[1] > p[1]) != (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]) in = !in;
+        }
+        if (in) slot = r.name;
+    }
+    return w;
+}
+
+#include "weather.h"
+// The weather you mostly see: the next type once the blend is past half way. "" for a type not in weather.h.
 static const char* WeatherName()
 {
     int idx[2] = { -1, -1 }; float blend = 0; BYTE* types = nullptr; DWORD hash = 0;
     if (!weatherIndex || !SafeCopy(idx, weatherIndex, 8) || !SafeCopy(&blend, weatherIndex + 8, 4)) return "";
     int i = blend > 0.5f ? idx[1] : idx[0];
     if (i < 0 || i > 255 || !SafeCopy(&types, weatherTypes, 8) || !types || !SafeCopy(&hash, types + i * 0x38, 4)) return "";
-    for (auto& w : WeatherNames) if (Joaat(w[0]) == hash) return w[1];
+    for (auto& w : Weathers) if (w.hash == hash)
+    {
+        int h = -1;  // the game's weather app shows a moon at night, so no "Sunny" after dark
+        if (!strcmp(w.name, "Sunny") && clockHours && SafeCopy(&h, clockHours, 4) && (h >= 20 || (h >= 0 && h < 6))) return "Clear skies";
+        return w.name;
+    }
     static DWORD logged[16]; static int n;  // each unknown type once, so the real names can be worked out from a player's log
     bool seen = false; for (int k = 0; k < n; k++) seen |= logged[k] == hash;
     if (!seen && n < 16) { logged[n++] = hash; char b[64]; snprintf(b, sizeof b, "weather: unknown type 0x%08X (slot %d)", hash, i); Log(b); }
     return "";
 }
 
-enum class Travel { Foot, Drive, Fly, Sail };
+enum class Travel { Foot, Drive, Fly, Sail, Ride, Cycle, Swim };
+static const DWORD SwimColumn = 0x32, SwimTable = 0x320; // ped's motion data: +0x234 bit 0x40 = swimming (IS_PED_SWIMMING 0x04BD1AB0 -> 0x00DCF180)
 struct Player { Travel travel; int wanted; bool placed; float pos[3]; BYTE* vehicle; UINT64 model; };
 
 static Player ReadPlayer()
@@ -346,8 +357,12 @@ static Player ReadPlayer()
             SafeCopy(&type, vehicle + 0xFA, 1);
             pl.travel = type == 1 || type == 5 || type == 6 ? Travel::Fly : type >= 9 && type <= 11 ? Travel::Sail : Travel::Drive;
             pl.vehicle = vehicle; pl.model = ModelKey(vehicle);
+            char kind = VehicleKind(pl.model);  // bikes have no type value of their own here, so go by the model
+            if (kind == 'R') pl.travel = Travel::Ride; else if (kind == 'C') pl.travel = Travel::Cycle;
         }
     }
+    BYTE motion = 0;
+    if (!pl.vehicle) if (BYTE* m = Component(ped, SwimColumn, SwimTable)) if (SafeCopy(&motion, m + 0x234, 1) && (motion & 0x40)) pl.travel = Travel::Swim;
     pl.placed = Position(pl.vehicle ? pl.vehicle : ped, pl.pos);  // a seated ped's position is its vehicle's (0x00350210)
     if (BYTE* law = Component(ped, WantedColumn, WantedTable))
         if (!SafeCopy(&pl.wanted, law + 0x5F2C, 4) || pl.wanted < 0 || pl.wanted > 6) pl.wanted = 0;
@@ -369,41 +384,33 @@ static float VehicleSpeed(const Player& pl)
     return speed;
 }
 
-// "14:05" / "2:05 PM", or "" if the clock can't be read.
-static bool clockHidden;  // set while building the clock-free key that decides what counts as a real change
-static std::string ClockText()
+// Line 2 / line 3 setting of a preset, or nullptr for a name that isn't one.
+const char* const Presets[] = { "default", "minimal", "clock", "driver", "full", "streamer" };
+const int PresetCount = _countof(Presets);
+const char* PresetLine(const std::string& preset, int line)
 {
-    if (clockHidden) return "";
-    int h = -1, m = -1;
-    if (!clockHours || !SafeCopy(&h, clockHours, 4) || !SafeCopy(&m, clockMinutes, 4) || h < 0 || h > 23 || m < 0 || m > 59) return "";
-    char b[16];
-    if (Get("TimeFormat") == "12h") snprintf(b, sizeof b, "%d:%02d %s", h % 12 ? h % 12 : 12, m, h < 12 ? "AM" : "PM");
-    else snprintf(b, sizeof b, "%02d:%02d", h, m);
-    return b;
+    static const char* lines[][2] = {
+        { "activity", "character+stars" }, { "activity", "" }, { "activity", "character+time+stars" },
+        { "activity", "vehicle+speed+stars" }, { "activity+time", "character+vehicle+speed+stars" }, { "activity", "character" },
+    };
+    for (int i = 0; i < PresetCount; i++) if (!_stricmp(preset.c_str(), Presets[i])) return lines[i][line == 2 ? 0 : 1];
+    return nullptr;
 }
-
-
-// The parts that aren't passed in: filled by Read() each poll. speed changes all the time, so like the clock it is left out of the key.
-static struct { std::string region, vehicle, speed, weather; } extra;
-
-// Line 2 / line 3 setting, or the chosen preset's.
 static std::string LineSpec(int line)
 {
-    static const char* presets[][3] = {
-        { "default",  "activity", "character+stars" },
-        { "minimal",  "activity", "" },
-        { "clock",    "activity", "character+time+stars" },
-        { "driver",   "activity", "vehicle+speed+stars" },
-        { "full",     "activity+time", "character+vehicle+speed+stars" },
-        { "streamer", "activity", "character" },
-    };
-    std::string preset = Get("Preset"); for (char& c : preset) if (c >= 'A' && c <= 'Z') c += 32;
-    for (auto& p : presets) if (preset == p[0]) return p[line == 2 ? 1 : 2];
-    return Get(line == 2 ? "Line2" : "Line3");
+    const char* p = PresetLine(Get("Preset"), line);
+    return p ? p : Get(line == 2 ? "Line2" : "Line3");
+}
+static LineStyle StyleFromSettings()
+{
+    LineStyle s;
+    s.separator = Get("Separator"); s.star = Get("StarText"); s.twelveHour = Get("TimeFormat") == "12h";
+    s.kmh = !_stricmp(Get("SpeedUnit").c_str(), "kmh") || !_stricmp(Get("SpeedUnit").c_str(), "km/h");
+    s.hideArea = !_stricmp(Get("Preset").c_str(), "streamer");
+    return s;
 }
 
-// Builds one line from a setting like "character+stars": known parts are filled in, anything else is shown as typed.
-static std::string BuildLine(const std::string& spec, const std::string& activity, const std::string& character, int wanted)
+std::string BuildLine(const std::string& spec, const Parts& p, const LineStyle& s)
 {
     std::string out, part;
     for (size_t i = 0; i <= spec.size(); i++)
@@ -412,11 +419,20 @@ static std::string BuildLine(const std::string& spec, const std::string& activit
         while (!part.empty() && part.back() == ' ') part.pop_back();   // allow "character + stars"
         while (!part.empty() && part[0] == ' ') part.erase(0, 1);
         std::string k = part; for (char& c : k) if (c >= 'A' && c <= 'Z') c += 32;
-        std::string text = k == "activity" ? activity : k == "character" ? character : k == "time" ? ClockText()
-            : k == "region" ? extra.region : k == "vehicle" ? extra.vehicle : k == "speed" ? (clockHidden ? "" : extra.speed)
-            : k == "weather" ? extra.weather : part;
-        if (k == "stars") { text.clear(); for (int s = 0; s < wanted; s++) text += Get("StarText"); }
-        if (!text.empty()) out += (out.empty() ? "" : Get("Separator")) + text;
+        std::string text = k == "activity" ? (s.hideArea ? p.activityHidden : p.activity) : k == "character" ? p.character
+            : k == "region" ? (s.hideArea ? "" : p.region) : k == "place" ? (s.hideArea ? "" : p.place)
+            : k == "vehicle" ? p.vehicle : k == "weather" ? p.weather : k == "time" || k == "speed" || k == "stars" ? "" : part;
+        char b[32];
+        if (k == "time" && s.changing && p.hour >= 0 && p.hour < 24 && p.minute >= 0 && p.minute < 60)
+        {
+            if (s.twelveHour) snprintf(b, sizeof b, "%d:%02d %s", p.hour % 12 ? p.hour % 12 : 12, p.minute, p.hour < 12 ? "AM" : "PM");
+            else snprintf(b, sizeof b, "%02d:%02d", p.hour, p.minute);
+            text = b;
+        }
+        if (k == "speed" && s.changing && p.speed >= 0)
+            text = std::to_string((int)lroundf(p.speed * (s.kmh ? 3.6f : 2.23694f))) + (s.kmh ? " km/h" : " mph");
+        if (k == "stars") for (int n = 0; n < p.wanted; n++) text += s.star;
+        if (!text.empty()) out += (out.empty() ? "" : s.separator) + text;
         part.clear();
     }
     return out;
@@ -425,26 +441,31 @@ static std::string BuildLine(const std::string& spec, const std::string& activit
 // details = line 2, state = line 3.
 struct Presence { std::string details, state; const char* image; const char* imageText; std::string key; };  // key: the lines without the clock
 
-static Presence Read()
+static SRWLOCK settingsLock = SRWLOCK_INIT;  // guards Settings values and lastParts across the game thread and the window thread
+static Parts lastParts;
+Parts LastParts() { AcquireSRWLockShared(&settingsLock); Parts p = lastParts; ReleaseSRWLockShared(&settingsLock); return p; }
+
+// Reads everything a line can show. The activity text is built here because it depends on the Text settings.
+static Parts ReadParts()
 {
-    char who = gameBase ? Character() : 0;
-    if (!who) return { Get("MenuText"), "", "", "", Get("MenuText") }; // no protagonist yet = main menu (or a loading screen)
+    Parts p;
+    p.who = gameBase ? Character() : 0;
+    if (!p.who) return p;  // no protagonist yet = main menu (or a loading screen)
+    p.inGame = true;
     Player pl = ReadPlayer();
-    bool streamer = _stricmp(Get("Preset").c_str(), "streamer") == 0;
-    extra.region = pl.placed && !streamer ? AreaAt(pl.pos) : "";
-    extra.vehicle = VehicleName(pl.model);
-    extra.weather = WeatherName();
-    float speed = VehicleSpeed(pl);
-    extra.speed.clear();
-    if (speed >= 0)
-    {
-        bool kmh = _stricmp(Get("SpeedUnit").c_str(), "kmh") == 0 || _stricmp(Get("SpeedUnit").c_str(), "km/h") == 0;
-        extra.speed = std::to_string((int)lroundf(speed * (kmh ? 3.6f : 2.23694f))) + (kmh ? " km/h" : " mph");
-    }
+    Where w = pl.placed ? WhereAt(pl.pos) : Where{};
+    bool onWater = pl.travel == Travel::Sail || pl.travel == Travel::Swim;
+    p.region = onWater && *w.water ? w.water : w.area;   // a boat in Catalan Bay is sailing through Catalan Bay
+    p.place = onWater && *w.water ? w.water : *w.place ? w.place : w.area;
+    p.vehicle = VehicleName(pl.model);
+    p.weather = WeatherName();
+    p.speed = VehicleSpeed(pl);
+    p.wanted = pl.wanted;
+    if (clockHours && (!SafeCopy(&p.hour, clockHours, 4) || !SafeCopy(&p.minute, clockMinutes, 4))) p.hour = p.minute = -1;
+    p.character = Get(p.who == 'J' ? "JasonText" : "LuciaText");
     std::string activity = Get(pl.travel == Travel::Fly ? "FlyingText" : pl.travel == Travel::Sail ? "SailingText"
-        : pl.travel == Travel::Drive ? "DrivingText" : "ExploringText");
-    for (size_t at; (at = activity.find("{region}")) != std::string::npos; )
-        activity.replace(at, 8, extra.region.empty() ? Get("RegionFallback") : extra.region);
+        : pl.travel == Travel::Drive ? "DrivingText" : pl.travel == Travel::Ride ? "RidingText"
+        : pl.travel == Travel::Cycle ? "CyclingText" : pl.travel == Travel::Swim ? "SwimmingText" : "ExploringText");
     BYTE onMission = 0;
     if (missionFlag && SafeCopy(&onMission, missionFlag, 1) && onMission)
     {
@@ -453,13 +474,27 @@ static Presence Read()
         size_t at = activity.find("%s");  // not snprintf: the format comes from the player's ini
         if (*name && at != std::string::npos) activity.replace(at, 2, name);
     }
-    const std::string& character = Get(who == 'J' ? "JasonText" : "LuciaText");
-    Presence p{ BuildLine(LineSpec(2), activity, character, pl.wanted), BuildLine(LineSpec(3), activity, character, pl.wanted),
-                who == 'J' ? JasonImage : LuciaImage, who == 'J' ? JasonName : LuciaName };
-    clockHidden = true;
-    p.key = BuildLine(LineSpec(2), activity, character, pl.wanted) + " | " + BuildLine(LineSpec(3), activity, character, pl.wanted);
-    clockHidden = false;
+    auto fill = [&](std::string a, const std::string& region, const std::string& place) {
+        const std::string& fallback = Get("RegionFallback");
+        for (size_t at; (at = a.find("{region}")) != std::string::npos; ) a.replace(at, 8, region.empty() ? fallback : region);
+        for (size_t at; (at = a.find("{place}")) != std::string::npos; ) a.replace(at, 7, place.empty() ? fallback : place);
+        return a;
+    };
+    p.activity = fill(activity, p.region, p.place);
+    p.activityHidden = fill(activity, "", "");
     return p;
+}
+
+static Presence Read()
+{
+    Parts p = ReadParts();
+    AcquireSRWLockExclusive(&settingsLock); lastParts = p; ReleaseSRWLockExclusive(&settingsLock);
+    if (!p.inGame) return { Get("MenuText"), "", "", "", Get("MenuText") };
+    LineStyle s = StyleFromSettings();
+    Presence r{ BuildLine(LineSpec(2), p, s), BuildLine(LineSpec(3), p, s), p.who == 'J' ? JasonImage : LuciaImage, p.who == 'J' ? JasonName : LuciaName };
+    s.changing = false;
+    r.key = BuildLine(LineSpec(2), p, s) + " | " + BuildLine(LineSpec(3), p, s);
+    return r;
 }
 
 // ---------- Discord IPC ----------
@@ -542,7 +577,7 @@ static bool SendActivity(long long startMs, const Presence& p)
     if (*p.image) { Field(assets, "small_image", p.image); Field(assets, "small_text", p.imageText); }
     std::string activity = "{\"type\":0,\"timestamps\":{\"start\":" + std::to_string(startMs) + "}";
     if (!assets.empty()) activity += ",\"assets\":{" + assets.substr(1) + "}";
-    Field(activity, "name", Name);
+    Field(activity, "name", GameTitle(_stricmp(Get("ShowPC").c_str(), "no") != 0).c_str());
     Field(activity, "details", Clip(p.details).c_str());
     Field(activity, "state", Clip(p.state).c_str());
     std::string buttons;
@@ -600,36 +635,69 @@ static void LoadSettings()
         HANDLE f = CreateFileA(path, GENERIC_WRITE, 0, nullptr, CREATE_NEW, 0, nullptr);
         DWORD n; if (f != INVALID_HANDLE_VALUE) { WriteFile(f, ini.data(), (DWORD)ini.size(), &n, nullptr); CloseHandle(f); Log("wrote default settings"); }
     }
+    AcquireSRWLockExclusive(&settingsLock);  // the settings window reads these from its own thread
     for (auto& s : Settings)
     {
         char b[1024];
         GetPrivateProfileStringA(s.section, s.key, s.def, b, sizeof b, path);
         s.value = b;
     }
+    ReleaseSRWLockExclusive(&settingsLock);
     WIN32_FILE_ATTRIBUTE_DATA a; if (GetFileAttributesExA(path, GetFileExInfoStandard, &a)) iniTime = a.ftLastWriteTime;
     Log("settings: Preset=" + Get("Preset") + ", Line2=" + LineSpec(2) + ", Line3=" + LineSpec(3));
 }
+
+// ---------- for the settings window (menu.cpp) ----------
+std::string GameTitle(bool withPc)
+{
+    std::string t = Name;
+    if (!withPc && t.size() > 5 && !t.compare(t.size() - 5, 5, " (PC)")) t.resize(t.size() - 5);
+    return t;
+}
+std::string SettingValue(const char* key) { AcquireSRWLockShared(&settingsLock); std::string v = Get(key); ReleaseSRWLockShared(&settingsLock); return v; }
+const char* SettingsPath() { return path; }
+void SaveSetting(const char* section, const char* key, std::string v)
+{
+    if (!v.empty() && (v[0] == ' ' || v.back() == ' ')) v = "\"" + v + "\"";  // Windows trims unquoted outer spaces
+    WritePrivateProfileStringA(section, key, v.c_str(), path);  // the same byte-for-byte path GetPrivateProfileStringA reads
+}
+static long long startMs;
+long long StartUnixMs() { return startMs; }
 
 static DWORD WINAPI Run(LPVOID)
 {
     Log("started");
     LoadSettings();
+    StartMenu();
     if (Joaat("WORLD") != 0x9099ABE4) Log("BUG: joaat self-check failed, mission names won't match");
+    {   // weather.h / vehicles.h tables: hurricane is named, bikes and bicycles are tagged
+        bool hurricane = false; int r = 0, c = 0;
+        for (auto& w : Weathers) hurricane |= w.hash == Joaat("HURRICANE") && !strcmp(w.name, "Hurricane");
+        for (auto& v : Vehicles) { r += v.kind == 'R'; c += v.kind == 'C'; }
+        if (!hurricane || !r || !c) Log("BUG: weather/vehicle table self-check failed");
+    }
     {   // self-check of the line builder and JSON/Discord text handling
-        std::string sep = Get("Separator"), st = Get("StarText"), j;
+        LineStyle ls; ls.separator = " | "; ls.star = "*";
+        Parts pt; pt.activity = "Driving"; pt.activityHidden = "Hidden"; pt.region = "Hamlet"; pt.wanted = 2; pt.vehicle = "Banshee";
+        pt.speed = 10; pt.hour = 14; pt.minute = 5;
+        std::string j;
         Field(j, "k", "a\"b\\c\n");
-        bool ok = BuildLine(" Activity + stars+Hi there ", "Driving", "Lucia", 2) == "Driving" + sep + st + st + sep + "Hi there"
-            && BuildLine("stars", "x", "y", 0).empty() && BuildLine("", "x", "y", 3).empty()
+        bool ok = BuildLine(" Activity + stars+Hi there ", pt, ls) == "Driving | ** | Hi there"
+            && BuildLine("vehicle+speed+time", pt, ls) == "Banshee | 22 mph | 14:05"
             && Clip("x").empty() && Clip(std::string(130, 'a')).size() == 128 && Clip("ab\xE2\x98\x85\xE2\x98\x85", 3) == "ab" && Clip("ab\xE2\x98\x85\xE2\x98\x85", 6) == "ab\xE2\x98\x85"
             && j == ",\"k\":\"a\\\"b\\\\c \"";
-        float vc[3] = { -1100, 800, 5 }, keys[3] = { -1500, -5700, 3 }, sea[3] = { 9000, 9000, 0 };
-        extra.vehicle = "Banshee"; extra.speed = "87 mph";
-        ok = ok && !strcmp(AreaAt(vc), "Vice City") && !strcmp(AreaAt(keys), "Vice Keys") && !*AreaAt(sea)
-            && BuildLine("vehicle+speed", "x", "y", 0) == "Banshee" + sep + "87 mph";
-        extra = {};
+        ls.twelveHour = ls.kmh = true;
+        ok = ok && BuildLine("speed+time", pt, ls) == "36 km/h | 2:05 PM";
+        ls.hideArea = true; ls.changing = false;
+        ok = ok && BuildLine("activity+region+time+speed", pt, ls) == "Hidden";
+        pt.wanted = 0; ok = ok && BuildLine("stars", pt, ls).empty() && BuildLine("", pt, ls).empty();
+        float bayside[3] = { -488, 1252, 5 }, lento[3] = { -2275.6f, -5709, 3 }, gellhorn[3] = { -6373.7f, 3844, 5 }, sea[3] = { 9000, 9000, 0 };
+        Where b = WhereAt(bayside), k = WhereAt(lento), g = WhereAt(gellhorn), s = WhereAt(sea);
+        ok = ok && !strcmp(b.area, "Vice City") && !strcmp(b.place, "Bayside") && !strcmp(k.area, "Key Lento") && !strcmp(k.water, "Gambit Bay")
+            && !strcmp(g.area, "Port Gellhorn") && !*s.area && !*s.place && !strcmp(s.water, "Atlantic Ocean");
         Log(ok ? "self-check ok" : "BUG: line builder self-check failed");
     }
-    long long start = ProcessStartUnixMs();
+    long long start = startMs = ProcessStartUnixMs();
     std::string shown = "\n", shownKey = shown; // impossible values, so the first pass always sends
     DWORD lastSend = 0;
     for (;;)
@@ -674,9 +742,12 @@ BOOL WINAPI DllMain(HINSTANCE self, DWORD reason, LPVOID)
 }
 
 // Test without the game: rundll32 VI-Presence.dll,Test [path\to\game_scarlett_master.exe]
-// Shows the presence for 2 minutes; with the exe path it also maps the game file to check that FindGame/ResolveGame match.
+// Shows the presence and the settings window until you close it; with the exe path it also maps the game file to check that
+// FindGame/ResolveGame match.
 extern "C" __declspec(dllexport) void CALLBACK Test(HWND, HINSTANCE, LPSTR cmd, int)
 {
     if (cmd && *cmd) LoadLibraryExA(cmd, nullptr, DONT_RESOLVE_DLL_REFERENCES);
-    Sleep(120000);
+    char page[4] = "0"; GetEnvironmentVariableA("VIPRESENCE_PAGE", page, sizeof page);  // which page to open the window on
+    Sleep(1000); OpenMenu(atoi(page));
+    for (int i = 0; i < 3600 && MenuOpen(); i++) Sleep(500);  // until the window is closed (at most 30 minutes)
 }

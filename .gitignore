@@ -3,4 +3,6 @@
 *.exp
 *.lib
 *.log
-tools/
+tools/*
+!tools/gen_data.py
+obj/
