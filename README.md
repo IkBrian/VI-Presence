@@ -27,6 +27,11 @@
 
 <div align="center">
 
+<a href="https://www.youtube.com/watch?v=4OEafRzNrEY"><img src="https://img.youtube.com/vi/4OEafRzNrEY/maxresdefault.jpg" width="600" alt="Watch the VI-Presence update video on YouTube"></a><br>
+<sub>▶ <b><a href="https://www.youtube.com/watch?v=4OEafRzNrEY">Watch the update video</a></b> (49 seconds)</sub>
+
+<br><br>
+
 <table>
 <tr>
 <td align="center"><img src="docs/menu-look.png" width="270" alt="The F12 window on the Look page, with the live Discord card on top"><br><sub><b>F12</b>: pick a look</sub></td>
