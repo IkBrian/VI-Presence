@@ -319,8 +319,6 @@ build.bat
 
 - Game memory research and the mission list come from **[VISE](https://github.com/letilav0/VISE)** (MIT).
 - Vehicle names come from **[gta6master](https://github.com/oakboat/gta6master)** (MIT).
-- The 160 map regions, the weather names and which vehicles are bikes come from the game data dumped in **[vi-data](https://github.com/ragetools/vi-data)**.
-- The F12 window uses **[Dear ImGui](https://github.com/ocornut/imgui)** (MIT) and **[Lucide](https://lucide.dev)** icons (ISC).
 - See [`THIRD_PARTY_NOTICES.txt`](THIRD_PARTY_NOTICES.txt) for all licenses.
 - Made by **[IkBrian](https://github.com/IkBrian)**.
 
