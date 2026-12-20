@@ -13,6 +13,7 @@
 [![Downloads](https://img.shields.io/github/downloads/IkBrian/VI-Presence/total?style=flat-square&color=8e2a8c&labelColor=1d0a33)](https://github.com/IkBrian/VI-Presence/releases)
 ![Read-only](https://img.shields.io/badge/game-read--only-4fe0a6?style=flat-square&labelColor=1d0a33)
 ![One DLL](https://img.shields.io/badge/install-one_DLL-ff9b55?style=flat-square&labelColor=1d0a33)
+![Runner compatible](https://img.shields.io/badge/runner-compatible-b56bff?style=flat-square&labelColor=1d0a33)
 [![License](https://img.shields.io/github/license/IkBrian/VI-Presence?style=flat-square&color=f36a78&labelColor=1d0a33)](LICENSE)
 
 **[Preview](#preview)** · **[Features](#features)** · **[Install](#install)** · **[Update](#update)** ·
