@@ -271,7 +271,6 @@ CheckUpdates=yes
 
 | | |
 | --- | --- |
-| 📖 **Story progression** | A part that shows how far you are in the story |
 | 🚕 **Passenger and cutscenes** | *Riding along* and *Watching a cutscene* |
 
 ---
