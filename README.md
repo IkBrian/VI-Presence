@@ -211,6 +211,9 @@ Button1Label=Get VI-Presence
 Button1Url=https://github.com/IkBrian/VI-Presence
 Button2Label=
 Button2Url=
+
+[Updates]
+CheckUpdates=yes
 ```
 
 - **`Separator`** goes between joined parts. Keep the quotes if it starts or ends with a space.
@@ -218,6 +221,7 @@ Button2Url=
 - **`[Text]`** has every message, so you can reword anything. `%s` is the mission name, `{region}` the area you're in,
   and `RegionFallback` is used where there's no name (and always with `Preset=streamer`).
 - **`[Buttons]`** sets up to two buttons. The URL must start with `https://`. Leave a label empty to remove its button.
+- **`CheckUpdates=no`** turns off the update check (also in the F12 window under *Options*).
 
 </details>
 
@@ -252,8 +256,12 @@ Button2Url=
 - **Read-only:** it only reads game memory. It never writes to the game, hooks it or calls game code.
 - **Checked reads:** its game addresses are only used when the game file is exactly build 1.0.2.1, and every read is
   guarded so a bad address can't crash the game. If anything doesn't match, it falls back to the basic presence.
-- **Local only:** it talks to Discord through the Discord app on your PC and collects nothing. The only download is the
-  card pictures in the F12 window, from the same links Discord shows.
+- **Local only:** it talks to Discord through the Discord app on your PC and collects nothing. The only downloads are the
+  card pictures in the F12 window, from the same links Discord shows, and one update check on GitHub per game start
+  (which you can turn off).
+- **Verifiable downloads:** every release is built by GitHub Actions from the tagged source, with a `SHA256SUMS.txt`
+  and a [build attestation](https://github.com/IkBrian/VI-Presence/attestations). Check a download with
+  `gh attestation verify VI-Presence.dll --repo IkBrian/VI-Presence`.
 
 ## Coming soon
 

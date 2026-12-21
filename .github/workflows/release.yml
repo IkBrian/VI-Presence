@@ -1,0 +1,45 @@
+# When a release is published, build VI-Presence.dll from its tag on GitHub's servers, then attach the DLL,
+# SHA256SUMS.txt and a build attestation (proof that this file came from this source and this workflow).
+name: Release build
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write      # upload the release files
+  id-token: write      # sign the attestation
+  attestations: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name }}
+          submodules: true
+
+      - name: Tag matches the version in presence.h
+        shell: bash
+        run: |
+          v=$(sed -n 's/^#define VI_PRESENCE_VERSION "\(.*\)".*/\1/p' presence.h)
+          [ "v$v" = "${{ github.event.release.tag_name }}" ] || { echo "presence.h says $v but the tag is ${{ github.event.release.tag_name }}"; exit 1; }
+
+      - name: Build
+        shell: cmd
+        run: build.bat
+
+      - name: Checksums
+        shell: bash
+        run: sha256sum VI-Presence.dll > SHA256SUMS.txt && cat SHA256SUMS.txt
+
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: VI-Presence.dll
+
+      - name: Attach to the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" VI-Presence.dll SHA256SUMS.txt --clobber

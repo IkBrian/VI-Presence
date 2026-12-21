@@ -93,6 +93,9 @@ static Setting Settings[] = {
     { "Buttons", "Button1Url", "", "https://github.com/IkBrian/VI-Presence", nullptr },
     { "Buttons", "Button2Label", "", "", nullptr },
     { "Buttons", "Button2Url", "", "", nullptr },
+    { "Updates", "CheckUpdates", "", "yes",
+        "6. UPDATES\r\n"
+        ";    CheckUpdates  yes: ask GitHub once per game start whether a newer VI-Presence is out (shown in the F12 window)   no: never" },
 };
 static const std::string& Get(const char* key)
 {
@@ -715,7 +718,7 @@ long long StartUnixMs() { return startMs; }
 
 static DWORD WINAPI Run(LPVOID)
 {
-    Log("started");
+    Log("started, version " VI_PRESENCE_VERSION);
     LoadSettings();
     StartMenu();
     if (Joaat("WORLD") != 0x9099ABE4) Log("BUG: joaat self-check failed, mission names won't match");

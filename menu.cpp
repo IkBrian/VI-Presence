@@ -90,11 +90,11 @@ enum class Page { Look, Lines, Options };
 Page g_page = Page::Look;
 
 // ---------- the settings this window edits: a local copy, written to the ini on every change ----------
-struct Local { std::string preset, line2, line3, time, speed, separator, star, button1, showPc; } g_set;
+struct Local { std::string preset, line2, line3, time, speed, separator, star, button1, showPc, updates; } g_set;
 void load_settings()
 {
     g_set = {SettingValue("Preset"), SettingValue("Line2"), SettingValue("Line3"), SettingValue("TimeFormat"), SettingValue("SpeedUnit"),
-             SettingValue("Separator"), SettingValue("StarText"), SettingValue("Button1Label"), SettingValue("ShowPC")};
+             SettingValue("Separator"), SettingValue("StarText"), SettingValue("Button1Label"), SettingValue("ShowPC"), SettingValue("CheckUpdates")};
 }
 void save(const char* section, const char* key, std::string& field, const std::string& value)
 {
@@ -164,6 +164,39 @@ void load_picture(Picture& p)
     if (dec) dec->Release();
     if (wic) wic->Release();
 }
+// ---------- update check: once per game start, in the background ----------
+std::string g_update;  // the newer release's tag (v1.6.0), or "" while there is none
+std::atomic<bool> g_update_ready{false};
+
+// "v1.10.0" > "v1.9.2": compares major, minor, patch as numbers
+bool newer(const char* tag, const char* mine)
+{
+    int a[3]{}, b[3]{};
+    if (sscanf_s(tag, "v%d.%d.%d", &a[0], &a[1], &a[2]) < 2 || sscanf_s(mine, "%d.%d.%d", &b[0], &b[1], &b[2]) < 2) return false;
+    for (int i = 0; i < 3; i++) if (a[i] != b[i]) return a[i] > b[i];
+    return false;
+}
+
+void check_update()
+{
+    // the time in the query skips Windows' download cache; GitHub ignores it. /latest leaves out pre-releases.
+    const std::wstring url = L"https://api.github.com/repos/IkBrian/VI-Presence/releases/latest?t=" + std::to_wstring(GetTickCount64());
+    wchar_t file[MAX_PATH];
+    if (FAILED(URLDownloadToCacheFileW(nullptr, url.c_str(), file, MAX_PATH, 0, nullptr))) { Log("update check: GitHub didn't answer"); return; }
+    HANDLE f = CreateFileW(file, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (f == INVALID_HANDLE_VALUE) return;
+    std::string json(4096, '\0');  // tag_name is near the start
+    DWORD n = 0;
+    ReadFile(f, json.data(), DWORD(json.size()), &n, nullptr);
+    CloseHandle(f);
+    json.resize(n);
+    const size_t at = json.find("\"tag_name\":\"");
+    if (at == std::string::npos) return;
+    const size_t start = at + 12, end = json.find('"', start);
+    const std::string tag = json.substr(start, end == std::string::npos || end - start > 20 ? 0 : end - start);
+    if (newer(tag.c_str(), VI_PRESENCE_VERSION)) { g_update = tag; g_update_ready = true; Log("update available: " + tag); }
+}
+
 void start_pictures()
 {
     if (g_pictures_started.exchange(true)) return;
@@ -550,6 +583,8 @@ void page_options(float width)
     if (int i = option("Separator", {"\xC2\xB7", "\xE2\x80\xA2", "|", "-"}, sel, width); i >= 0) save("Lines", "Separator", g_set.separator, seps[i]);
     if (int i = option("Button", {"Show", "Hide"}, g_set.button1.empty() ? 1 : 0, width); i >= 0)
         save("Buttons", "Button1Label", g_set.button1, i ? "" : "Get VI-Presence");
+    if (int i = option("Update check", {"On", "Off"}, _stricmp(g_set.updates.c_str(), "no") ? 0 : 1, width); i >= 0)
+        save("Updates", "CheckUpdates", g_set.updates, i ? "no" : "yes");
     ImGui::Dummy(ImVec2(0, 4));
     if (button("Open the settings file", Variant::Ghost, 0, &ic::folder, 30))
         ShellExecuteA(nullptr, "open", "notepad.exe", (std::string("\"") + SettingsPath() + "\"").c_str(), nullptr, SW_SHOWNORMAL);
@@ -591,6 +626,13 @@ void draw_frame()
     if (ImGui::IsItemHovered()) ImGui::SetTooltip("Close (F12)");
 
     ImGui::SetCursorPos(ImVec2(16, kHeader));
+    if (g_update_ready)
+    {
+        const std::string label = "Update available: " + g_update + "  -  download";
+        if (button(label.c_str(), Variant::Default, inner, nullptr, 30))
+            ShellExecuteA(nullptr, "open", "https://github.com/IkBrian/VI-Presence/releases/latest", nullptr, nullptr, SW_SHOWNORMAL);
+        ImGui::SetCursorPosX(16);
+    }
     discord_card(inner);
     ImGui::Dummy(ImVec2(0, 2));
     tabs(inner);
@@ -831,6 +873,10 @@ void StartMenu()
     HMODULE self = nullptr;
     GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCWSTR)&StartMenu, &self);
     CloseHandle(CreateThread(nullptr, 0, menu_thread, self, 0, nullptr));
+    if (_stricmp(SettingValue("CheckUpdates").c_str(), "no")) std::thread([] { CoInitializeEx(nullptr, COINIT_MULTITHREADED); check_update(); CoUninitialize(); }).detach();
+    // self-check of the version compare
+    if (!newer("v1.10.0", "1.9.2") || newer("v1.5.2", "1.5.2") || newer("v1.4.9", "1.5.0") || !newer("v2.0", "1.9.9") || newer("junk", "1.0.0"))
+        Log("BUG: update version compare self-check failed");
 }
 bool MenuOpen() { return g_visible; }
 void OpenMenu(int page) { g_page = Page(std::clamp(page, 0, 2)); g_visible = true; }

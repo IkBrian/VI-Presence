@@ -2,6 +2,8 @@
 #pragma once
 #include <string>
 
+#define VI_PRESENCE_VERSION "1.5.2"  // also the release tag (v1.5.2); the update check compares against it
+
 // Everything a status line can show, as read from the game on the last poll.
 struct Parts
 {

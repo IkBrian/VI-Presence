@@ -1,0 +1,56 @@
+name: Bug report
+description: Something doesn't work, shows the wrong thing or crashes
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for reporting! The log file helps the most, so please attach it.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you expected, and what you saw instead. A screenshot of your Discord card helps.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: VI-Presence version
+      description: The first lines of VI-Presence.log say it, e.g. "started, version 1.5.2"
+      placeholder: "1.5.2"
+    validations:
+      required: true
+  - type: input
+    id: runner
+    attributes:
+      label: Runner and its version
+      placeholder: "e.g. VODKA 0.7.8"
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: System
+      options:
+        - Windows 11
+        - Windows 10
+        - Linux (Wine / Proton)
+        - Steam Deck
+    validations:
+      required: true
+  - type: dropdown
+    id: discord
+    attributes:
+      label: Discord app
+      options:
+        - Discord desktop app
+        - Vesktop / Equibop (arRPC)
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: VI-Presence.log
+      description: It's in the mods folder, next to VI-Presence.dll. Paste it here or drag the file in.
+      render: text

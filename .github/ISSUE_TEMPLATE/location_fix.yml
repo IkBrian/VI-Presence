@@ -1,0 +1,35 @@
+name: Wrong place name
+description: Your card shows the wrong town, neighborhood or water for where you are
+labels: [location]
+body:
+  - type: input
+    id: shown
+    attributes:
+      label: What the card shows
+      placeholder: "Exploring Vice City · Bayside"
+    validations:
+      required: true
+  - type: input
+    id: correct
+    attributes:
+      label: What it should say
+      description: The name the game shows on screen or on the map.
+      placeholder: "Ocean Beach"
+    validations:
+      required: true
+  - type: textarea
+    id: where
+    attributes:
+      label: Where you were
+      description: A screenshot of the in-game map with your position, or a short description (near which landmark, road or shop).
+    validations:
+      required: true
+  - type: dropdown
+    id: how
+    attributes:
+      label: How you were moving
+      options:
+        - On foot
+        - In a car or on a bike
+        - In a boat or swimming
+        - In the air
