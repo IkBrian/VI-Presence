@@ -2,6 +2,8 @@
 // Drop VI-Presence.dll into the "mods" folder beside vodka.exe. Edit settings below, then run build.bat.
 // Game memory layout (GTA VI 1.0.2.1) comes from VISE research (MIT): https://github.com/letilav0/VISE
 // Vehicle names come from gta6master (MIT): https://github.com/oakboat/gta6master
+#include <winsock2.h>
+#include <afunix.h>
 #include <windows.h>
 #include <string>
 #include <cstdio>
@@ -130,6 +132,7 @@ static BYTE *clockHours, *clockMinutes;                                    // i3
 // ------------------
 
 static HANDLE pipe = INVALID_HANDLE_VALUE;
+static SOCKET sock = INVALID_SOCKET;  // Discord's Unix socket instead of the pipe, under Wine (see Connect)
 static char logPath[MAX_PATH];
 static char path[MAX_PATH];   // the ini
 static int nonce;
@@ -507,6 +510,8 @@ static bool Send(int op, const std::string& json)
     memcpy(&frame[0], &op, 4);
     memcpy(&frame[4], &len, 4);
     frame += json;
+    if (sock != INVALID_SOCKET)
+        return send(sock, frame.data(), (int)frame.size(), 0) == (int)frame.size();
     DWORD n;
     return WriteFile(pipe, frame.data(), (DWORD)frame.size(), &n, nullptr) && n == frame.size();
 }
@@ -514,7 +519,13 @@ static bool Send(int op, const std::string& json)
 static bool ReadExact(void* buf, DWORD size)
 {
     for (DWORD got = 0, n; got < size; got += n)
-        if (!ReadFile(pipe, (char*)buf + got, size - got, &n, nullptr) || n == 0) return false;
+        if (sock != INVALID_SOCKET)
+        {
+            int r = recv(sock, (char*)buf + got, int(size - got), 0);
+            if (r <= 0) return false;
+            n = DWORD(r);
+        }
+        else if (!ReadFile(pipe, (char*)buf + got, size - got, &n, nullptr) || n == 0) return false;
     return true;
 }
 
@@ -531,7 +542,49 @@ static std::string Receive()
 static void Disconnect()
 {
     if (pipe != INVALID_HANDLE_VALUE) CloseHandle(pipe);
+    if (sock != INVALID_SOCKET) closesocket(sock);
     pipe = INVALID_HANDLE_VALUE;
+    sock = INVALID_SOCKET;
+}
+
+bool OnWine() { return GetProcAddress(GetModuleHandleA("ntdll.dll"), "wine_get_version") != nullptr; }
+
+static bool Handshake(const std::string& name)
+{
+    std::string ready = Send(0, std::string("{\"v\":1,\"client_id\":\"") + AppId + "\"}") ? Receive() : "";
+    if (ready.find("\"READY\"") != std::string::npos) { Log("connected to " + name); return true; }
+    Log("handshake rejected on " + name + ": " + ready);
+    Disconnect();
+    return false;
+}
+
+// Under Wine/Proton, Linux Discord (and Vesktop/arRPC) listen on Unix sockets, not Windows pipes. Wine's winsock maps
+// AF_UNIX paths from Windows form, so the Linux path is reached through Z:, which runners map to /.
+static bool ConnectUnix()
+{
+    static bool started = false, told = false;
+    if (!started) { WSADATA w; started = WSAStartup(MAKEWORD(2, 2), &w) == 0; }
+    char run[MAX_PATH] = "/run/user/1000";
+    GetEnvironmentVariableA("XDG_RUNTIME_DIR", run, sizeof run);  // Wine passes the Linux environment through
+    std::string base = std::string("Z:") + run;
+    for (char& c : base) if (c == '/') c = '\\';
+    std::string tried;
+    for (const char* sub : { "", "\\app\\com.discordapp.Discord", "\\.flatpak\\dev.vencord.Vesktop\\xdg-run", "\\snap.discord" })
+        for (int i = 0; i < 10; i++)
+        {
+            std::string name = base + sub + "\\discord-ipc-" + std::to_string(i);
+            sockaddr_un a{ AF_UNIX };
+            if (name.size() >= sizeof a.sun_path) continue;
+            memcpy(a.sun_path, name.c_str(), name.size() + 1);
+            sock = socket(AF_UNIX, SOCK_STREAM, 0);
+            if (sock == INVALID_SOCKET) { if (!told) Log("Wine: no AF_UNIX sockets (" + std::to_string(WSAGetLastError()) + ")"); told = true; return false; }
+            if (connect(sock, (sockaddr*)&a, sizeof a) == 0) { if (Handshake(name)) return true; continue; }
+            if (i == 0) tried += " " + name + " (" + std::to_string(WSAGetLastError()) + ")";
+            closesocket(sock); sock = INVALID_SOCKET;
+        }
+    if (!told) Log("Wine: no Discord socket found; tried" + tried);  // once, not every retry
+    told = true;
+    return false;
 }
 
 static bool Connect()
@@ -540,13 +593,9 @@ static bool Connect()
     {
         std::string name = "\\\\.\\pipe\\discord-ipc-" + std::to_string(i);
         pipe = CreateFileA(name.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
-        if (pipe == INVALID_HANDLE_VALUE) continue;
-        std::string ready = Send(0, std::string("{\"v\":1,\"client_id\":\"") + AppId + "\"}") ? Receive() : "";
-        if (ready.find("\"READY\"") != std::string::npos) { Log("connected to " + name); return true; }
-        Log("handshake rejected on " + name + ": " + ready);
-        Disconnect();
+        if (pipe != INVALID_HANDLE_VALUE && Handshake(name)) return true;
     }
-    return false;
+    return OnWine() && ConnectUnix();
 }
 
 // Text is JSON-escaped: it can come from the player's ini.
@@ -715,8 +764,8 @@ static DWORD WINAPI Run(LPVOID)
         DWORD since = GetTickCount() - lastSend;
         if (p.key != shownKey || (now != shown && since >= ClockMs) || since >= RefreshMs)
         {
-            if (pipe == INVALID_HANDLE_VALUE) Connect();
-            if (pipe != INVALID_HANDLE_VALUE && SendActivity(start, p))
+            if (pipe == INVALID_HANDLE_VALUE && sock == INVALID_SOCKET) Connect();
+            if ((pipe != INVALID_HANDLE_VALUE || sock != INVALID_SOCKET) && SendActivity(start, p))
             {
                 if (p.key != shownKey) Log("presence: " + now);  // clock-only changes aren't logged
                 shown = now; shownKey = p.key;

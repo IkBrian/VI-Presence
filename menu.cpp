@@ -3,6 +3,7 @@
 // built with the same BuildLine as the real status, so it shows exactly what your friends will see.
 #include <windows.h>
 #include <d3d11.h>
+#include <GL/gl.h>
 #include <dwmapi.h>
 #include <shellapi.h>
 #include <urlmon.h>
@@ -18,6 +19,7 @@
 
 #include "imgui.h"
 #include "imgui_impl_dx11.h"
+#include "imgui_impl_opengl2.h"
 #include "imgui_impl_win32.h"
 #include "presence.h"
 
@@ -78,6 +80,8 @@ ID3D11Device* g_device{};
 ID3D11DeviceContext* g_context{};
 IDXGISwapChain* g_swap{};
 ID3D11RenderTargetView* g_target{};
+HDC g_dc{};    // OpenGL instead of D3D11 under Wine (see create_gl)
+bool g_gl{};
 ImFont *g_body{}, *g_bold{}, *g_title{}, *g_small{}, *g_icon{};
 bool g_drag_zone{};
 std::atomic<bool> g_visible{false};
@@ -131,7 +135,7 @@ Parts example_parts()
 }
 
 // ---------- images for the Discord card: downloaded once in the background (the same URLs Discord shows) ----------
-struct Picture { const char* url; std::vector<unsigned char> rgba; int w = 0, h = 0; std::atomic<bool> ready{false}; ID3D11ShaderResourceView* srv = nullptr; };
+struct Picture { const char* url; std::vector<unsigned char> rgba; int w = 0, h = 0; std::atomic<bool> ready{false}; ID3D11ShaderResourceView* srv = nullptr; GLuint gl = 0; };
 Picture g_pictures[3];  // large image, Jason badge, Lucia badge
 std::atomic<bool> g_pictures_started{false};
 
@@ -173,6 +177,19 @@ void start_pictures()
 // The picture's texture once it has arrived, else null (the card then draws a placeholder).
 ImTextureID texture(Picture& p)
 {
+    if (g_gl)
+    {
+        if (!p.gl && p.ready)
+        {
+            glGenTextures(1, &p.gl);
+            glBindTexture(GL_TEXTURE_2D, p.gl);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, p.w, p.h, 0, GL_RGBA, GL_UNSIGNED_BYTE, p.rgba.data());
+            p.ready = false;
+        }
+        return p.gl ? (ImTextureID)(intptr_t)p.gl : ImTextureID{};
+    }
     if (!p.srv && p.ready && g_device)
     {
         D3D11_TEXTURE2D_DESC d{};
@@ -650,6 +667,18 @@ bool create_device(HWND w)
     return g_target != nullptr;
 }
 
+// Wine runners such as VODKA's use DXVK's dxgi.dll with Wine's own d3d11.dll, whose device creation then calls a dxgi
+// export DXVK doesn't have, and Wine aborts the whole game. OpenGL goes through the host driver instead.
+bool create_gl(HWND w)
+{
+    g_dc = GetDC(w);
+    PIXELFORMATDESCRIPTOR pfd{sizeof pfd, 1, PFD_DRAW_TO_WINDOW | PFD_SUPPORT_OPENGL | PFD_DOUBLEBUFFER, PFD_TYPE_RGBA, 32};
+    const int format = ChoosePixelFormat(g_dc, &pfd);
+    if (!format || !SetPixelFormat(g_dc, format, &pfd)) return false;
+    HGLRC rc = wglCreateContext(g_dc);
+    return rc && wglMakeCurrent(g_dc, rc);
+}
+
 LRESULT CALLBACK wnd_proc(HWND w, UINT msg, WPARAM wp, LPARAM lp)
 {
     if (ImGui_ImplWin32_WndProcHandler(w, msg, wp, lp)) return TRUE;
@@ -696,23 +725,27 @@ void show(bool visible)
     }
 }
 
-std::string font_path(const char* file)
+// The first of these fonts that exists, or "": ImGui asserts on a missing file, and Wine prefixes often lack Segoe UI.
+std::string font_path(std::initializer_list<const char*> files)
 {
     char windir[MAX_PATH];
     GetWindowsDirectoryA(windir, MAX_PATH);
-    return std::string(windir) + "\\Fonts\\" + file;
+    for (const char* f : files)
+        if (std::string p = std::string(windir) + "\\Fonts\\" + f; GetFileAttributesA(p.c_str()) != INVALID_FILE_ATTRIBUTES) return p;
+    return {};
 }
 // A text font plus the symbols the status uses (★ from Segoe UI Symbol; · • from the font itself).
-ImFont* add_font(const char* file, float size)
+ImFont* add_font(std::initializer_list<const char*> files, float size)
 {
     ImGuiIO& io = ImGui::GetIO();
     static const ImWchar text[] = {0x0020, 0x00FF, 0x2000, 0x206F, 0};
     static const ImWchar symbols[] = {0x2600, 0x26FF, 0};
-    ImFont* f = io.Fonts->AddFontFromFileTTF(font_path(file).c_str(), size, nullptr, text);
-    if (!f) return io.Fonts->AddFontDefault();
+    const std::string path = font_path(files);
+    ImFont* f = path.empty() ? nullptr : io.Fonts->AddFontFromFileTTF(path.c_str(), size, nullptr, text);
+    if (!f) { ImFontConfig c; c.SizePixels = size; return io.Fonts->AddFontDefault(&c); }
     ImFontConfig merge;
     merge.MergeMode = true;
-    io.Fonts->AddFontFromFileTTF(font_path("seguisym.ttf").c_str(), size, &merge, symbols);
+    if (const std::string sym = font_path({"seguisym.ttf"}); !sym.empty()) io.Fonts->AddFontFromFileTTF(sym.c_str(), size, &merge, symbols);
     return f;
 }
 
@@ -731,24 +764,30 @@ DWORD WINAPI menu_thread(LPVOID module)
                                nullptr, nullptr, wc.hInstance, nullptr);
     const DWORD round = 2;  // DWMWCP_ROUND on Windows 11
     DwmSetWindowAttribute(g_window, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &round, sizeof(round));
-    if (!g_window || !create_device(g_window)) { Log("settings window: couldn't create it (Direct3D 11)"); return 0; }
+    char force_gl[2];
+    g_gl = OnWine() || GetEnvironmentVariableA("VIPRESENCE_GL", force_gl, sizeof force_gl);  // the env var tests the Wine path on Windows
+    if (!g_window || !(g_gl ? create_gl(g_window) : create_device(g_window)))
+    {
+        Log(g_gl ? "settings window: couldn't create it (OpenGL)" : "settings window: couldn't create it (Direct3D 11)");
+        return 0;
+    }
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
     ImGuiIO& io = ImGui::GetIO();
     io.IniFilename = nullptr;
     io.LogFilename = nullptr;
-    g_body = add_font("segoeui.ttf", 14.5f);
-    g_bold = add_font("seguisb.ttf", 14.5f);
-    g_title = add_font("segoeuib.ttf", 20);
-    g_small = add_font("segoeui.ttf", 12.5f);
+    g_body = add_font({"segoeui.ttf", "tahoma.ttf", "arial.ttf"}, 14.5f);
+    g_bold = add_font({"seguisb.ttf", "tahomabd.ttf", "arialbd.ttf"}, 14.5f);
+    g_title = add_font({"segoeuib.ttf", "tahomabd.ttf", "arialbd.ttf"}, 20);
+    g_small = add_font({"segoeui.ttf", "tahoma.ttf", "arial.ttf"}, 12.5f);
     ImFontConfig icons;
     icons.FontDataOwnedByAtlas = false;
     g_icon = io.Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(kLucideFont), sizeof(kLucideFont), 18, &icons, kIconRanges);
     io.FontDefault = g_body;
     apply_style();
     ImGui_ImplWin32_Init(g_window);
-    ImGui_ImplDX11_Init(g_device, g_context);
-    Log("settings window ready: F12 in the game opens it");
+    if (g_gl) ImGui_ImplOpenGL2_Init(); else ImGui_ImplDX11_Init(g_device, g_context);
+    Log(g_gl ? "settings window ready (OpenGL): F12 in the game opens it" : "settings window ready: F12 in the game opens it");
 
     bool f12_was_down = false;
     for (;;)
@@ -761,11 +800,22 @@ DWORD WINAPI menu_thread(LPVOID module)
         f12_was_down = f12;
         if (g_visible != (IsWindowVisible(g_window) != FALSE)) show(g_visible);
         if (!g_visible) { Sleep(16); continue; }
-        ImGui_ImplDX11_NewFrame();
+        if (g_gl) ImGui_ImplOpenGL2_NewFrame(); else ImGui_ImplDX11_NewFrame();
         ImGui_ImplWin32_NewFrame();
         ImGui::NewFrame();
         draw_frame();
         ImGui::Render();
+        if (g_gl)
+        {
+            const ImVec2 size = ImGui::GetIO().DisplaySize;
+            glViewport(0, 0, int(size.x), int(size.y));
+            glClearColor(kPage.x, kPage.y, kPage.z, 1);
+            glClear(GL_COLOR_BUFFER_BIT);
+            ImGui_ImplOpenGL2_RenderDrawData(ImGui::GetDrawData());
+            SwapBuffers(g_dc);
+            Sleep(15);  // vsync isn't guaranteed here: cap it near 60 fps
+            continue;
+        }
         const float clear[4] = {kPage.x, kPage.y, kPage.z, 1};
         g_context->OMSetRenderTargets(1, &g_target, nullptr);
         g_context->ClearRenderTargetView(g_target, clear);

@@ -36,6 +36,7 @@ std::string GameTitle(bool withPc);  // "Grand Theft Auto VI (PC)", or without "
 Parts LastParts();                                                         // what the game thread read last
 long long StartUnixMs();                                                   // when the game started (Discord's timer)
 void Log(const std::string& line);
+bool OnWine();  // running under Wine/Proton (Linux, Steam Deck)
 
 extern const char *LargeImage, *JasonImage, *LuciaImage;
 extern const char *LargeText, *JasonName, *LuciaName;
