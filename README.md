@@ -5,7 +5,7 @@
 # VI-Presence
 
 **Live Discord Rich Presence for *Grand Theft Auto VI* on PC (game build `1.0.2.1`)**<br>
-*Where you are, what you're doing, what you drive and who you play, on your Discord profile. One DLL, nothing else to install.*
+*Where you are, what you're doing, what you drive, who you play and how much money you have, on your Discord profile. One DLL, nothing else to install.*
 
 <a href="https://github.com/IkBrian/VI-Presence/releases/latest"><img src="https://img.shields.io/badge/Download-VI--Presence.dll-c9349b?style=for-the-badge&logo=discord&logoColor=white" alt="Download VI-Presence.dll"></a>
 
@@ -61,9 +61,11 @@
 - **Weather, hurricanes included:** 168 weather types, named the way the in-game weather app does:
   *Sunny*, *Rainy*, *Thunderstorm*, *Tropical storm*, *Hurricane*.
 - **Missions and wanted stars:** 105 story missions by name (*Mission: Credit Check*), and one ★ per wanted star.
+- **Money and story progress:** your cash, bank balance and bag money (*$1,009 · Bank $99,097 · Bag $480*), and how far
+  you are in the story (*45.5% complete*). Each character has their own money, like in the game.
 - **Jason or Lucia:** the text and the corner picture follow you within about 2 seconds when you switch.
 - **In-game settings window (F12):** pick a look, build your own lines with clicks, and watch your Discord card update
-  live. Every change applies right away.
+  live. Every change applies right away. It also tells you when a new version is out.
 - **6 ready-made looks:** Default, Minimal, Clock, Driver, Full and Streamer (never shows where you are).
 - **One DLL, read-only:** no script loader or other mods needed. It only reads game memory and never writes to or hooks
   the game.
@@ -98,6 +100,8 @@ To remove it, close the game and delete `VI-Presence.dll` (and `VI-Presence.ini`
 1. Close the game.
 2. Replace `VI-Presence.dll` in your `mods` folder with the new one.
 
+From 1.5.2 on, the F12 window shows a bar when a new version is out, with a download link.
+
 Your `VI-Presence.ini` stays as it is. New options use their default until you change them in the F12 window.
 
 > [!NOTE]
@@ -118,8 +122,8 @@ exactly what your friends see, updated live. Below it are three tabs:
 | Tab | What you can do |
 | :--- | :--- |
 | **Look** | Pick one of the 6 looks, or *Your own* |
-| **Lines** | Click parts to add them to line 2 or 3 (activity, character, stars, clock, town, neighborhood, vehicle, speed, weather), click them again to take them off, or add your own words |
-| **Options** | Game name with or without *(PC)*, 24h or 12h clock, mph or km/h, the separator, and the *Get VI-Presence* button |
+| **Lines** | Click parts to add them to line 2 or 3 (activity, character, stars, clock, town, neighborhood, vehicle, speed, weather, cash, bank, bag money, story %), click them again to take them off, or add your own words |
+| **Options** | Game name with or without *(PC)*, 24h or 12h clock, mph or km/h, the separator, the *Get VI-Presence* button and the update check |
 
 Every click applies right away. Your Discord status follows within a few seconds. If the mouse is locked to the game,
 unlock it first with your runner's cursor key (**F6** in VODKA). Press **F12** or **Esc** to close the window.
@@ -209,6 +213,10 @@ RegionFallback=Leonida
 JasonText=Playing as Jason
 LuciaText=Playing as Lucia
 StarText=★
+CashFormat=$%s
+BankFormat=Bank $%s
+BagFormat=Bag $%s
+ProgressFormat=%s complete
 
 [Buttons]
 Button1Label=Get VI-Presence
@@ -223,7 +231,8 @@ CheckUpdates=yes
 - **`Separator`** goes between joined parts. Keep the quotes if it starts or ends with a space.
 - **`ShowPC=no`** shows *Grand Theft Auto VI* instead of *Grand Theft Auto VI (PC)*.
 - **`[Text]`** has every message, so you can reword anything. `%s` is the mission name, `{region}` the area you're in,
-  and `RegionFallback` is used where there's no name (and always with `Preset=streamer`).
+  and `RegionFallback` is used where there's no name (and always with `Preset=streamer`). In `CashFormat`, `BankFormat`
+  and `BagFormat`, `%s` is the amount; in `ProgressFormat` it's the percentage.
 - **`[Buttons]`** sets up to two buttons. The URL must start with `https://`. Leave a label empty to remove its button.
 - **`CheckUpdates=no`** turns off the update check (also in the F12 window under *Options*).
 
@@ -248,6 +257,8 @@ CheckUpdates=yes
 - **I can't click in the window:** unlock the mouse with your runner's cursor key (**F6** in VODKA) first.
 - **The game minimizes when the window opens:** switch the game to *borderless* or *windowed* instead of exclusive
   fullscreen.
+- **Money or story % doesn't show:** money shows once you're in the game (not in the main menu), and bag money only
+  while you carry a bag. Story % comes from your last save, so save once if it's missing.
 - **Something else:** look in `mods\VI-Presence.log` and [open an issue](https://github.com/IkBrian/VI-Presence/issues)
   with it.
 
@@ -262,7 +273,7 @@ CheckUpdates=yes
   guarded so a bad address can't crash the game. If anything doesn't match, it falls back to the basic presence.
 - **Local only:** it talks to Discord through the Discord app on your PC and collects nothing. The only downloads are the
   card pictures in the F12 window, from the same links Discord shows, and one update check on GitHub per game start
-  (which you can turn off).
+  (which you can turn off). Story % is read from your own save file, which never leaves your PC.
 - **Verifiable downloads:** every release is built by GitHub Actions from the tagged source, with a `SHA256SUMS.txt`
   and a [build attestation](https://github.com/IkBrian/VI-Presence/attestations). Check a download with
   `gh attestation verify VI-Presence.dll --repo IkBrian/VI-Presence`.
@@ -321,7 +332,7 @@ build.bat
 <td align="center" width="33%" valign="top">
 <a href="https://github.com/IkBrian/VI-Presence"><img src="docs/modpage/banner.png" alt="VI-Presence"></a><br>
 <b>VI-Presence</b><br>
-<sub>Discord Rich Presence: where you are, your mission, vehicle, weather and character</sub><br><br>
+<sub>Discord Rich Presence: where you are, your mission, vehicle, weather, money and character</sub><br><br>
 <img src="https://img.shields.io/badge/you're_here-555?style=flat-square" alt="You're here">
 </td>
 <td align="center" width="33%" valign="top">
