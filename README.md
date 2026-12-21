@@ -169,6 +169,10 @@ With `Preset` empty, set `Line2` and `Line3` to one or more parts joined with `+
 | `vehicle` | The vehicle you're in, e.g. Bravado Bison (nothing on foot) |
 | `speed` | How fast you go, e.g. 72 mph (or km/h with `SpeedUnit=kmh`) |
 | `weather` | Sunny, Rainy, Thunderstorm, Tropical storm, Hurricane, ... |
+| `cash` | The cash you carry, e.g. $1,009 |
+| `bank` | Your bank balance, e.g. Bank $99,097 |
+| `bag` | The money in the bags you carry, e.g. Bag $480 (nothing without a bag) |
+| `progress` | How far you are in the story, from your last save, e.g. 45.5% complete |
 | anything else | Your own text, exactly as you typed it |
 
 Leave a line empty (`Line3=`) to hide it.

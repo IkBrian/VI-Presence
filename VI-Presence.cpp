@@ -8,6 +8,8 @@
 #include <string>
 #include <cstdio>
 #include <cmath>
+#include <vector>
+#include <unordered_set>
 #include "presence.h"
 
 // ---- fixed settings ----
@@ -63,6 +65,10 @@ static Setting Settings[] = {
         ";    vehicle     the vehicle you're in, Bravado Bison   (nothing on foot)\r\n"
         ";    speed       how fast your vehicle goes, 72 mph\r\n"
         ";    weather     the weather, Sunny / Rainy / Thunderstorm / Hurricane\r\n"
+        ";    cash        the cash you carry, $1,009\r\n"
+        ";    bank        your bank balance, Bank $99,097\r\n"
+        ";    bag         the money in the bags you carry, Bag $480   (nothing without a bag)\r\n"
+        ";    progress    how far you are in the story, from your last save, 45.5% complete\r\n"
         ";    any other text is shown exactly as you type it:  Line3=Cruising with the crew\r\n"
         ";    nothing after the = hides the line:  Line3=" },
     { "Lines", "Line3", "", "character+stars", nullptr },
@@ -86,6 +92,10 @@ static Setting Settings[] = {
     { "Text", "JasonText", "", "Playing as Jason", nullptr },
     { "Text", "LuciaText", "", "Playing as Lucia", nullptr },
     { "Text", "StarText", "", "\xE2\x98\x85", nullptr },
+    { "Text", "CashFormat", "", "$%s", ";    In CashFormat, BankFormat and BagFormat %s is the amount; in ProgressFormat it's the percentage." },
+    { "Text", "BankFormat", "", "Bank $%s", nullptr },
+    { "Text", "BagFormat", "", "Bag $%s", nullptr },
+    { "Text", "ProgressFormat", "", "%s complete", nullptr },
     { "Buttons", "Button1Label", "", "Get VI-Presence",
         "5. BUTTONS ON YOUR CARD   (others see them, you don't)\r\n"
         ";    Label up to 32 characters, the link must start with https://\r\n"
@@ -413,7 +423,22 @@ static LineStyle StyleFromSettings()
     s.separator = Get("Separator"); s.star = Get("StarText"); s.twelveHour = Get("TimeFormat") == "12h";
     s.kmh = !_stricmp(Get("SpeedUnit").c_str(), "kmh") || !_stricmp(Get("SpeedUnit").c_str(), "km/h");
     s.hideArea = !_stricmp(Get("Preset").c_str(), "streamer");
+    s.cashFormat = Get("CashFormat"); s.bankFormat = Get("BankFormat"); s.bagFormat = Get("BagFormat"); s.progressFormat = Get("ProgressFormat");
     return s;
+}
+
+// "%s" in a player's format replaced by the value (not printf: the format comes from the ini)
+static std::string Fill(std::string format, const std::string& value)
+{
+    size_t at = format.find("%s");
+    return at == std::string::npos ? format : format.replace(at, 2, value);
+}
+// 99097 -> "99,097"
+static std::string Dollars(long long v)
+{
+    std::string d = std::to_string(v < 0 ? -v : v), out;
+    for (size_t i = 0; i < d.size(); i++) { if (i && (d.size() - i) % 3 == 0) out += ','; out += d[i]; }
+    return (v < 0 ? "-" : "") + out;
 }
 
 std::string BuildLine(const std::string& spec, const Parts& p, const LineStyle& s)
@@ -427,7 +452,8 @@ std::string BuildLine(const std::string& spec, const Parts& p, const LineStyle& 
         std::string k = part; for (char& c : k) if (c >= 'A' && c <= 'Z') c += 32;
         std::string text = k == "activity" ? (s.hideArea ? p.activityHidden : p.activity) : k == "character" ? p.character
             : k == "region" ? (s.hideArea ? "" : p.region) : k == "place" ? (s.hideArea ? "" : p.place)
-            : k == "vehicle" ? p.vehicle : k == "weather" ? p.weather : k == "time" || k == "speed" || k == "stars" ? "" : part;
+            : k == "vehicle" ? p.vehicle : k == "weather" ? p.weather
+            : k == "time" || k == "speed" || k == "stars" || k == "cash" || k == "bank" || k == "bag" || k == "progress" ? "" : part;
         char b[32];
         if (k == "time" && s.changing && p.hour >= 0 && p.hour < 24 && p.minute >= 0 && p.minute < 60)
         {
@@ -438,6 +464,10 @@ std::string BuildLine(const std::string& spec, const Parts& p, const LineStyle& 
         if (k == "speed" && s.changing && p.speed >= 0)
             text = std::to_string((int)lroundf(p.speed * (s.kmh ? 3.6f : 2.23694f))) + (s.kmh ? " km/h" : " mph");
         if (k == "stars") for (int n = 0; n < p.wanted; n++) text += s.star;
+        if (k == "cash" && p.cash >= 0) text = Fill(s.cashFormat, Dollars(p.cash));
+        if (k == "bank" && p.bank >= 0) text = Fill(s.bankFormat, Dollars(p.bank));
+        if (k == "bag" && p.bag > 0) text = Fill(s.bagFormat, Dollars(p.bag));  // nothing without a bag
+        if (k == "progress" && p.progress >= 0) { snprintf(b, sizeof b, "%.1f%%", p.progress); text = Fill(s.progressFormat, b); }
         if (!text.empty()) out += (out.empty() ? "" : s.separator) + text;
         part.clear();
     }
@@ -452,6 +482,116 @@ static Parts lastParts;
 Parts LastParts() { AcquireSRWLockShared(&settingsLock); Parts p = lastParts; ReleaseSRWLockShared(&settingsLock); return p; }
 
 // Reads everything a line can show. The activity text is built here because it depends on the Text settings.
+// ---------- money: the money HUD's own totals ----------
+// The money HUD (map, weapon wheel) reads one story-script object: its class has type 0x8DEBFB98 at +0x18, and it holds
+// cash (i32 +0x08), bank (i32 +0x0C, both bank accounts) and the money in the bags you carry (i32 +0x30). It lives in the
+// script heap (base at image+0xABCE1E8), with no fixed path to it, so the heap is searched for that class once and the
+// find is kept while it stays valid. Found and checked live on 2026-12-21 (game build 1.0.2.1).
+static BYTE* hudMoney;
+static UINT64 hudMoneyClass;
+static DWORD hudMoneyRetry;
+
+// Like SafeCopy, but a bad address just fails: no exception, so searching many guesses stays quiet for the runner.
+static bool ProbeCopy(void* dst, const void* src, size_t n)
+{
+    SIZE_T got = 0;
+    return ReadProcessMemory(GetCurrentProcess(), src, dst, n, &got) && got == n;
+}
+
+static BYTE* FindHudMoney()
+{
+    BYTE* heap = nullptr;
+    MEMORY_BASIC_INFORMATION mi;
+    if (!SafeCopy(&heap, gameBase + 0xABCE1E8, 8) || !heap || !VirtualQuery(heap, &mi, sizeof mi) || mi.State != MEM_COMMIT) return nullptr;
+    // shortcut: only the heap's first region (13 MB in testing); search the following regions too if it's ever missed
+    const size_t size = std::min<size_t>((BYTE*)mi.BaseAddress + mi.RegionSize - heap, 64 << 20) & ~size_t(7);
+    std::vector<UINT64> mem(size / 8);
+    if (!ProbeCopy(mem.data(), heap, size)) return nullptr;
+    const UINT64 lo = UINT64(heap), hi = lo + size, image = UINT64(gameBase);
+    std::unordered_set<UINT64> tried;
+    for (size_t i = 0; i < mem.size(); i++)
+    {
+        const UINT64 v = mem[i];
+        // a class lives outside the heap and outside the game file; objects start with their class
+        if (v < 0x10000 || v > 0x7FFFFFFFFFFF || (v & 7) || (v >= lo && v < hi) || (v >= image && v < image + 0xB06D000)) continue;
+        if (v != hudMoneyClass)
+        {
+            if (hudMoneyClass || !tried.insert(v).second) continue;
+            UINT32 type = 0;
+            if (!ProbeCopy(&type, (void*)(v + 0x18), 4) || type != 0x8DEBFB98) continue;
+            hudMoneyClass = v;
+        }
+        char found[64]; snprintf(found, sizeof found, "money: found the HUD totals at heap+0x%zx", i * 8); Log(found);
+        return heap + i * 8;
+    }
+    return nullptr;
+}
+
+static void ReadMoney(Parts& p)
+{
+    int f[13];  // the object's first 0x34 bytes
+    if (hudMoney && (!SafeCopy(f, hudMoney, sizeof f) || *(UINT64*)f != hudMoneyClass)) hudMoney = nullptr;  // freed or moved
+    if (!hudMoney && GetTickCount() - hudMoneyRetry >= 20000)
+    {
+        hudMoneyRetry = GetTickCount();
+        hudMoney = FindHudMoney();
+        if (hudMoney && !SafeCopy(f, hudMoney, sizeof f)) hudMoney = nullptr;
+    }
+    if (!hudMoney || f[2] < 0 || f[3] < 0 || f[12] < 0) return;
+    p.cash = f[2]; p.bank = f[3]; p.bag = f[12];
+}
+
+// ---------- story progress: the completion % in the newest save's header ----------
+// A save is <data>\<title id>\saves\<user>\<container>\SARC*\v*\0 and starts "ASAV"; the % is a float at 0x158.
+static void NewestSave(std::string dir, const char* const* rest, std::string& best, FILETIME& bestTime)
+{
+    WIN32_FIND_DATAA fd;
+    HANDLE h = FindFirstFileA((dir + "\\" + *rest).c_str(), &fd);
+    if (h == INVALID_HANDLE_VALUE) return;
+    do
+    {
+        if (fd.cFileName[0] == '.') continue;
+        const std::string path = dir + "\\" + fd.cFileName;
+        if (!rest[1]) { if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && CompareFileTime(&fd.ftLastWriteTime, &bestTime) > 0) { best = path; bestTime = fd.ftLastWriteTime; } }
+        else if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) NewestSave(path, rest + 1, best, bestTime);
+    } while (FindNextFileA(h, &fd));
+    FindClose(h);
+}
+
+static float StoryProgress()
+{
+    static float pct = -1;
+    static DWORD last = 0;
+    if (last && GetTickCount() - last < 30000) return pct;  // saves happen every few minutes at most
+    last = GetTickCount() | 1;
+    // shortcut: the known runners' save folders, newest save of any of them; add a runner here when its saves aren't found
+    std::vector<std::string> roots;
+    char b[MAX_PATH];
+    if (GetEnvironmentVariableA("LARP_DATA_DIR", b, MAX_PATH)) roots.push_back(b);
+    if (GetEnvironmentVariableA("APPDATA", b, MAX_PATH)) roots.push_back(std::string(b) + "\\app.skuza.vodka\\data");
+    if (GetEnvironmentVariableA("LOCALAPPDATA", b, MAX_PATH)) roots.push_back(std::string(b) + "\\victory\\data");
+    if (OnWine() && GetEnvironmentVariableA("HOME", b, MAX_PATH) && b[0] == '/')
+    {
+        std::string home = std::string("Z:") + b;
+        for (char& c : home) if (c == '/') c = '\\';
+        roots.push_back(home + "\\.local\\share\\vodka\\data");
+    }
+    static const char* const pattern[] = { "*", "saves", "*", "*", "SARC*", "v*", "0", nullptr };
+    std::string best; FILETIME bestTime{};
+    for (auto& r : roots) NewestSave(r, pattern, best, bestTime);
+    pct = -1;
+    HANDLE f = best.empty() ? INVALID_HANDLE_VALUE : CreateFileA(best.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (f == INVALID_HANDLE_VALUE) return pct;
+    char hdr[0x15C]; DWORD n = 0;
+    if (ReadFile(f, hdr, sizeof hdr, &n, nullptr) && n == sizeof hdr && !memcmp(hdr, "ASAV", 4))
+    {
+        float v; memcpy(&v, hdr + 0x158, 4);
+        if (v >= 0 && v <= 100) pct = v;
+    }
+    CloseHandle(f);
+    return pct;
+}
+
 static Parts ReadParts()
 {
     Parts p;
@@ -467,6 +607,8 @@ static Parts ReadParts()
     p.weather = WeatherName();
     p.speed = VehicleSpeed(pl);
     p.wanted = pl.wanted;
+    ReadMoney(p);
+    p.progress = StoryProgress();
     if (clockHours && (!SafeCopy(&p.hour, clockHours, 4) || !SafeCopy(&p.minute, clockMinutes, 4))) p.hour = p.minute = -1;
     p.character = Get(p.who == 'J' ? "JasonText" : "LuciaText");
     std::string activity = Get(pl.travel == Travel::Fly ? "FlyingText" : pl.travel == Travel::Sail ? "SailingText"
@@ -743,6 +885,10 @@ static DWORD WINAPI Run(LPVOID)
         ls.hideArea = true; ls.changing = false;
         ok = ok && BuildLine("activity+region+time+speed", pt, ls) == "Hidden";
         pt.wanted = 0; ok = ok && BuildLine("stars", pt, ls).empty() && BuildLine("", pt, ls).empty();
+        pt.cash = 1009; pt.bank = 99097; pt.bag = 0; pt.progress = 45.54f;
+        ok = ok && BuildLine("cash+bank+bag+progress", pt, ls) == "$1,009 | Bank $99,097 | 45.5% complete"
+            && Dollars(0) == "0" && Dollars(999) == "999" && Dollars(1000) == "1,000" && Dollars(123456789) == "123,456,789";
+        pt.bag = 480; ls.bagFormat = "%s in bags"; ok = ok && BuildLine("bag", pt, ls) == "480 in bags";
         float bayside[3] = { -488, 1252, 5 }, lento[3] = { -2275.6f, -5709, 3 }, gellhorn[3] = { -6373.7f, 3844, 5 }, sea[3] = { 9000, 9000, 0 };
         Where b = WhereAt(bayside), k = WhereAt(lento), g = WhereAt(gellhorn), s = WhereAt(sea);
         ok = ok && !strcmp(b.area, "Vice City") && !strcmp(b.place, "Bayside") && !strcmp(k.area, "Key Lento") && !strcmp(k.water, "Gambit Bay")

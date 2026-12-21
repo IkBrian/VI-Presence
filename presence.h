@@ -13,6 +13,8 @@ struct Parts
     std::string character, region, place, vehicle, weather;
     int hour = -1, minute = -1, wanted = 0; // in-game clock (-1 = unknown), wanted stars
     float speed = -1;                       // vehicle speed in m/s, -1 = none
+    long long cash = -1, bank = -1, bag = -1; // dollars as the money HUD shows them, -1 = unknown
+    float progress = -1;                    // story completion % from the newest save, -1 = unknown
 };
 
 // How parts are written out: what the player picked in the settings.
@@ -22,6 +24,7 @@ struct LineStyle
     bool twelveHour = false, kmh = false;
     bool hideArea = false;     // Preset=streamer: never say where you are
     bool changing = true;      // false leaves out the clock and speed (they change all the time)
+    std::string cashFormat = "$%s", bankFormat = "Bank $%s", bagFormat = "Bag $%s", progressFormat = "%s complete";
 };
 
 // One status line from a spec like "character+time": known parts are filled in, anything else is shown as typed.

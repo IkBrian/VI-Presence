@@ -39,7 +39,8 @@ namespace ic {
 constexpr Icon user = icon(0xe19f), map_pin = icon(0xe111), car = icon(0xe1d5), settings = icon(0xe154), shield = icon(0xe158),
                navigation = icon(0xe123), gauge = icon(0xe1bf), clock = icon(0xe087), x = icon(0xe1b2), check = icon(0xe06c),
                keyboard = icon(0xe284), folder = icon(0xe0d7), cloud_sun = icon(0xe216), activity = icon(0xe038),
-               sparkles = icon(0xe412), trash = icon(0xe18e), arrow_up = icon(0xe04a), timer = icon(0xe1e0), bell = icon(0xe059);
+               sparkles = icon(0xe412), trash = icon(0xe18e), arrow_up = icon(0xe04a), timer = icon(0xe1e0), bell = icon(0xe059),
+               wallet = icon(0xe204), landmark = icon(0xe23a), briefcase = icon(0xe062), book_open = icon(0xe05f);
 }
 
 // ---------- VI Trainer's GTA VI palette ----------
@@ -107,6 +108,8 @@ LineStyle style_now()
     s.separator = g_set.separator; s.star = g_set.star; s.twelveHour = g_set.time == "12h";
     s.kmh = !_stricmp(g_set.speed.c_str(), "kmh") || !_stricmp(g_set.speed.c_str(), "km/h");
     s.hideArea = !_stricmp(g_set.preset.c_str(), "streamer");
+    s.cashFormat = SettingValue("CashFormat"); s.bankFormat = SettingValue("BankFormat");
+    s.bagFormat = SettingValue("BagFormat"); s.progressFormat = SettingValue("ProgressFormat");
     return s;
 }
 std::string spec_now(int line)
@@ -131,6 +134,7 @@ Parts example_parts()
     p.activity = "Driving through Vice City"; p.activityHidden = "Driving through Leonida";
     p.character = SettingValue("LuciaText"); p.region = "Vice City"; p.place = "Ocean Beach"; p.vehicle = "Bravado Bison";
     p.weather = "Sunny"; p.hour = 14; p.minute = 5; p.speed = 32.2f; p.wanted = 2;
+    p.cash = 1009; p.bank = 99097; p.bag = 480; p.progress = 45.5f;
     return p;
 }
 
@@ -403,6 +407,10 @@ const PartInfo kParts[] = {
     {"vehicle", "Vehicle", &ic::car, "The vehicle you're in"},
     {"speed", "Speed", &ic::gauge, "How fast you're going"},
     {"weather", "Weather", &ic::cloud_sun, "Sunny, Rainy, Hurricane"},
+    {"cash", "Cash", &ic::wallet, "The cash you carry"},
+    {"bank", "Bank", &ic::landmark, "Your bank balance"},
+    {"bag", "Bag money", &ic::briefcase, "Only while you carry a bag"},
+    {"progress", "Story %", &ic::book_open, "From your last save"},
 };
 const PartInfo* part_info(const std::string& token)
 {
