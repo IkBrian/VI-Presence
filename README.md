@@ -62,11 +62,12 @@
   *Sunny*, *Rainy*, *Thunderstorm*, *Tropical storm*, *Hurricane*.
 - **Missions and wanted stars:** 105 story missions by name (*Mission: Credit Check*), and one ★ per wanted star.
 - **Money and story progress:** your cash, bank balance and bag money (*$1,009 · Bank $99,097 · Bag $480*), and how far
-  you are in the story (*45.5% complete*). Each character has their own money, like in the game.
-- **Jason or Lucia:** the text and the corner picture follow you within about 2 seconds when you switch. The picture can be hidden.
+  you are in the story (*45.5% complete*, or *46%* without the decimal). Each character has their own money, like in the game.
+- **Jason or Lucia:** the text and the corner picture follow you within about 2 seconds when you switch. You can hide the
+  picture if you only want the game logo.
 - **In-game settings window (F12):** pick a look, build your own lines with clicks, and watch your Discord card update
   live. Every change applies right away. It also tells you when a new version is out.
-- **PC port:** the build you play on and its version (*LarpCity v1.3.1*), read from the port itself.
+- **Your PC port, if you like:** the port you play on and its version, read from its own window title and files.
 - **6 ready-made looks:** Default, Minimal, Clock, Driver, Full and Streamer (never shows where you are).
 - **One DLL, read-only:** no script loader or other mods needed. It only reads game memory and never writes to or hooks
   the game.
@@ -123,8 +124,8 @@ exactly what your friends see, updated live. Below it are three tabs:
 | Tab | What you can do |
 | :--- | :--- |
 | **Look** | Pick one of the 6 looks, or *Your own* |
-| **Lines** | Click parts to add them to line 2 or 3 (activity, character, stars, clock, town, neighborhood, vehicle, speed, weather, cash, bank, bag money, story %, build), click them again to take them off, or add your own words |
-| **Options** | Game name with or without *(PC)*, 24h or 12h clock, mph or km/h, the separator, the *Get VI-Presence* button and the update check |
+| **Lines** | Click parts to add them to line 2 or 3 (activity, character, stars, clock, town, neighborhood, vehicle, speed, weather, cash, bank, bag money, story %, build), click them again to take them off, or add your own words. Story % and Build get a choice of their own under the line: with or without the decimal, with or without the version |
+| **Options** | Game name with or without *(PC)*, the character picture shown or hidden, 24h or 12h clock, mph or km/h, the separator, the *Get VI-Presence* button and the update check |
 
 Every click applies right away. Your Discord status follows within a few seconds. If the mouse is locked to the game,
 unlock it first with your runner's cursor key (**F6** in VODKA). Press **F12** or **Esc** to close the window.
@@ -177,8 +178,8 @@ With `Preset` empty, set `Line2` and `Line3` to one or more parts joined with `+
 | `cash` | The cash you carry, e.g. $1,009 |
 | `bank` | Your bank balance, e.g. Bank $99,097 |
 | `bag` | The money in the bags you carry, e.g. Bag $480 (nothing without a bag) |
-| `progress` | How far you are in the story, from your last save, e.g. 45.5% complete |
-| `build` | The PC port you play on, e.g. LarpCity v1.3.1 (or just LarpCity with `BuildVersion=no`) |
+| `progress` | How far you are in the story, from your last save, e.g. 45.5% complete (46% with `ProgressDecimal=no`) |
+| `build` | The PC port you play on and its version, e.g. *Name v1.3.1* (only the name with `BuildVersion=no`) |
 | anything else | Your own text, exactly as you typed it |
 
 Leave a line empty (`Line3=`) to hide it.
@@ -234,13 +235,13 @@ CheckUpdates=yes
 ```
 
 - **`Separator`** goes between joined parts. Keep the quotes if it starts or ends with a space.
-- **`BuildVersion=no`** shows *LarpCity* instead of *LarpCity v1.3.1* (also in the F12 window, under the Build part in *Lines*).
+- **`BuildVersion=no`** shows only your port's name, without its version (also in the F12 window, under the Build part in *Lines*).
+- **`ProgressDecimal=no`** shows *46% complete* instead of *45.5% complete* (also in the F12 window, under the Story % part in *Lines*).
 - **`ShowPC=no`** shows *Grand Theft Auto VI* instead of *Grand Theft Auto VI (PC)*.
 - **`CharacterPicture=no`** leaves out the Jason or Lucia picture in the corner of the game logo (also in the F12 window under *Options*).
 - **`[Text]`** has every message, so you can reword anything. `%s` is the mission name, `{region}` the area you're in,
   and `RegionFallback` is used where there's no name (and always with `Preset=streamer`). In `CashFormat`, `BankFormat`
   and `BagFormat`, `%s` is the amount; in `ProgressFormat` it's the percentage.
-- **`ProgressDecimal=no`** shows *46% complete* instead of *45.5% complete* (also in the F12 window, under the Story % part in *Lines*).
 - **`[Buttons]`** sets up to two buttons. The URL must start with `https://`. Leave a label empty to remove its button.
 - **`CheckUpdates=no`** turns off the update check (also in the F12 window under *Options*).
 
@@ -281,7 +282,8 @@ CheckUpdates=yes
   guarded so a bad address can't crash the game. If anything doesn't match, it falls back to the basic presence.
 - **Local only:** it talks to Discord through the Discord app on your PC and collects nothing. The only downloads are the
   card pictures in the F12 window, from the same links Discord shows, and one update check on GitHub per game start
-  (which you can turn off). Story % is read from your own save file, which never leaves your PC.
+  (which you can turn off). Story % is read from your own save file, which never leaves your PC. The Build part only
+  reads your port's window title and a few text files in its folder.
 - **Verifiable downloads:** every release is built by GitHub Actions from the tagged source, with a `SHA256SUMS.txt`
   and a [build attestation](https://github.com/IkBrian/VI-Presence/attestations). Check a download with
   `gh attestation verify VI-Presence.dll --repo IkBrian/VI-Presence`.
@@ -366,6 +368,8 @@ build.bat
 
 - Game memory research and the mission list come from **[VISE](https://github.com/letilav0/VISE)** (MIT).
 - Vehicle names come from **[gta6master](https://github.com/oakboat/gta6master)** (MIT).
+- The character picture option, Story % without a decimal and the Build part were added by
+  **[Smiiiles](https://github.com/Smiiiles)** ([#2](https://github.com/IkBrian/VI-Presence/pull/2), [#3](https://github.com/IkBrian/VI-Presence/pull/3), [#4](https://github.com/IkBrian/VI-Presence/pull/4)).
 - See [`THIRD_PARTY_NOTICES.txt`](THIRD_PARTY_NOTICES.txt) for all licenses.
 - Made by **[IkBrian](https://github.com/IkBrian)**.
 
