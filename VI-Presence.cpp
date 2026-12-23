@@ -69,10 +69,12 @@ static Setting Settings[] = {
         ";    bank        your bank balance, Bank $99,097\r\n"
         ";    bag         the money in the bags you carry, Bag $480   (nothing without a bag)\r\n"
         ";    progress    how far you are in the story, from your last save, 45.5% complete\r\n"
+        ";    build       the PC port you play on, LarpCity v1.3.1\r\n"
         ";    any other text is shown exactly as you type it:  Line3=Cruising with the crew\r\n"
         ";    nothing after the = hides the line:  Line3=" },
     { "Lines", "Line3", "", "character+stars", nullptr },
     { "Lines", "Separator", "", " \xC2\xB7 ", "3. EXTRAS\r\n;    Separator   what goes between joined parts" },
+    { "Lines", "BuildVersion", "", "yes", ";    BuildVersion  yes: LarpCity v1.3.1   no: LarpCity" },
     { "Lines", "TimeFormat", "", "24h", ";    TimeFormat  24h (14:05) or 12h (2:05 PM)" },
     { "Lines", "SpeedUnit", "", "mph", ";    SpeedUnit   mph or kmh" },
     { "Lines", "ShowPC", "", "yes", ";    ShowPC      yes: Grand Theft Auto VI (PC)   no: Grand Theft Auto VI" },
@@ -336,6 +338,7 @@ static Where WhereAt(const float p[3])
 }
 
 #include "weather.h"
+#include "builds.h"
 // The weather you mostly see: the next type once the blend is past half way. "" for a type not in weather.h.
 static const char* WeatherName()
 {
@@ -423,6 +426,7 @@ static LineStyle StyleFromSettings()
     s.separator = Get("Separator"); s.star = Get("StarText"); s.twelveHour = Get("TimeFormat") == "12h";
     s.kmh = !_stricmp(Get("SpeedUnit").c_str(), "kmh") || !_stricmp(Get("SpeedUnit").c_str(), "km/h");
     s.hideArea = !_stricmp(Get("Preset").c_str(), "streamer");
+    s.buildVersion = _stricmp(Get("BuildVersion").c_str(), "no") != 0;
     s.cashFormat = Get("CashFormat"); s.bankFormat = Get("BankFormat"); s.bagFormat = Get("BagFormat"); s.progressFormat = Get("ProgressFormat");
     return s;
 }
@@ -453,7 +457,8 @@ std::string BuildLine(const std::string& spec, const Parts& p, const LineStyle& 
         std::string text = k == "activity" ? (s.hideArea ? p.activityHidden : p.activity) : k == "character" ? p.character
             : k == "region" ? (s.hideArea ? "" : p.region) : k == "place" ? (s.hideArea ? "" : p.place)
             : k == "vehicle" ? p.vehicle : k == "weather" ? p.weather
-            : k == "time" || k == "speed" || k == "stars" || k == "cash" || k == "bank" || k == "bag" || k == "progress" ? "" : part;
+            : k == "time" || k == "speed" || k == "stars" || k == "cash" || k == "bank" || k == "bag" || k == "progress" ? ""
+            : k == "build" ? p.build + (s.buildVersion && !p.buildVersion.empty() ? " " + p.buildVersion : "") : part;
         char b[32];
         if (k == "time" && s.changing && p.hour >= 0 && p.hour < 24 && p.minute >= 0 && p.minute < 60)
         {
@@ -609,6 +614,7 @@ static Parts ReadParts()
     p.wanted = pl.wanted;
     ReadMoney(p);
     p.progress = StoryProgress();
+    Build build = CurrentBuild(); p.build = build.name; p.buildVersion = build.version;
     if (clockHours && (!SafeCopy(&p.hour, clockHours, 4) || !SafeCopy(&p.minute, clockMinutes, 4))) p.hour = p.minute = -1;
     p.character = Get(p.who == 'J' ? "JasonText" : "LuciaText");
     std::string activity = Get(pl.travel == Travel::Fly ? "FlyingText" : pl.travel == Travel::Sail ? "SailingText"
@@ -889,6 +895,14 @@ static DWORD WINAPI Run(LPVOID)
         ok = ok && BuildLine("cash+bank+bag+progress", pt, ls) == "$1,009 | Bank $99,097 | 45.5% complete"
             && Dollars(0) == "0" && Dollars(999) == "999" && Dollars(1000) == "1,000" && Dollars(123456789) == "123,456,789";
         pt.bag = 480; ls.bagFormat = "%s in bags"; ok = ok && BuildLine("bag", pt, ls) == "480 in bags";
+        pt.build = "LarpCity"; pt.buildVersion = "v1.3.1"; ok = ok && BuildLine("build", pt, ls) == "LarpCity v1.3.1";
+        ls.buildVersion = false; ok = ok && BuildLine("build", pt, ls) == "LarpCity";
+        Build c = BuildFromCaption("Game Title | LarpCity v1.3.1-rc.3 60 fps 16.6 ms/frame"), l = BuildFromCaption("Game Title | larp 60 fps 16.6 ms/frame"),
+            f = BuildFromFiles("D:\\Ports\\x\\bin\\larp-znver5.exe", "LarpMoreBetter 0.8.1 for Windows x64\nversion=0.8.1", "", ""),
+            v = BuildFromFiles("D:\\Game 1.0.2.1\\vodka-rdna\\target\\release\\vodka.exe", "", "# VODKA", "\n## 1.5.0-pre.2 - x"),
+            t = BuildFromFiles("D:\\t\\runner\\tequila.exe", "build: TEQUILA-3.1.1\nrelease: 3.1.1", "", "");
+        ok = ok && c.name == "LarpCity" && c.version == "v1.3.1-rc.3" && l.name.empty() && f.name == "LarpMoreBetter" && f.version == "v0.8.1"
+            && v.name == "VODKA-RDNA" && v.version == "v1.5.0-pre.2" && t.name == "tequila" && t.version == "v3.1.1";
         float bayside[3] = { -488, 1252, 5 }, lento[3] = { -2275.6f, -5709, 3 }, gellhorn[3] = { -6373.7f, 3844, 5 }, sea[3] = { 9000, 9000, 0 };
         Where b = WhereAt(bayside), k = WhereAt(lento), g = WhereAt(gellhorn), s = WhereAt(sea);
         ok = ok && !strcmp(b.area, "Vice City") && !strcmp(b.place, "Bayside") && !strcmp(k.area, "Key Lento") && !strcmp(k.water, "Gambit Bay")

@@ -66,6 +66,7 @@
 - **Jason or Lucia:** the text and the corner picture follow you within about 2 seconds when you switch.
 - **In-game settings window (F12):** pick a look, build your own lines with clicks, and watch your Discord card update
   live. Every change applies right away. It also tells you when a new version is out.
+- **PC port:** the build you play on and its version (*LarpCity v1.3.1*), read from the port itself.
 - **6 ready-made looks:** Default, Minimal, Clock, Driver, Full and Streamer (never shows where you are).
 - **One DLL, read-only:** no script loader or other mods needed. It only reads game memory and never writes to or hooks
   the game.
@@ -122,7 +123,7 @@ exactly what your friends see, updated live. Below it are three tabs:
 | Tab | What you can do |
 | :--- | :--- |
 | **Look** | Pick one of the 6 looks, or *Your own* |
-| **Lines** | Click parts to add them to line 2 or 3 (activity, character, stars, clock, town, neighborhood, vehicle, speed, weather, cash, bank, bag money, story %), click them again to take them off, or add your own words |
+| **Lines** | Click parts to add them to line 2 or 3 (activity, character, stars, clock, town, neighborhood, vehicle, speed, weather, cash, bank, bag money, story %, build), click them again to take them off, or add your own words |
 | **Options** | Game name with or without *(PC)*, 24h or 12h clock, mph or km/h, the separator, the *Get VI-Presence* button and the update check |
 
 Every click applies right away. Your Discord status follows within a few seconds. If the mouse is locked to the game,
@@ -177,6 +178,7 @@ With `Preset` empty, set `Line2` and `Line3` to one or more parts joined with `+
 | `bank` | Your bank balance, e.g. Bank $99,097 |
 | `bag` | The money in the bags you carry, e.g. Bag $480 (nothing without a bag) |
 | `progress` | How far you are in the story, from your last save, e.g. 45.5% complete |
+| `build` | The PC port you play on, e.g. LarpCity v1.3.1 (or just LarpCity with `BuildVersion=no`) |
 | anything else | Your own text, exactly as you typed it |
 
 Leave a line empty (`Line3=`) to hide it.
@@ -194,6 +196,7 @@ Preset=
 Line2=activity
 Line3=character+stars
 Separator=" · "
+BuildVersion=yes
 TimeFormat=24h
 SpeedUnit=mph
 ShowPC=yes
@@ -229,6 +232,7 @@ CheckUpdates=yes
 ```
 
 - **`Separator`** goes between joined parts. Keep the quotes if it starts or ends with a space.
+- **`BuildVersion=no`** shows *LarpCity* instead of *LarpCity v1.3.1* (also in the F12 window, under the Build part in *Lines*).
 - **`ShowPC=no`** shows *Grand Theft Auto VI* instead of *Grand Theft Auto VI (PC)*.
 - **`[Text]`** has every message, so you can reword anything. `%s` is the mission name, `{region}` the area you're in,
   and `RegionFallback` is used where there's no name (and always with `Preset=streamer`). In `CashFormat`, `BankFormat`
