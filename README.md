@@ -195,6 +195,7 @@ Line2=activity
 Line3=character+stars
 Separator=" · "
 TimeFormat=24h
+ProgressDecimal=yes
 SpeedUnit=mph
 ShowPC=yes
 
@@ -233,6 +234,7 @@ CheckUpdates=yes
 - **`[Text]`** has every message, so you can reword anything. `%s` is the mission name, `{region}` the area you're in,
   and `RegionFallback` is used where there's no name (and always with `Preset=streamer`). In `CashFormat`, `BankFormat`
   and `BagFormat`, `%s` is the amount; in `ProgressFormat` it's the percentage.
+- **`ProgressDecimal=no`** shows *46% complete* instead of *45.5% complete* (also in the F12 window, under the Story % part in *Lines*).
 - **`[Buttons]`** sets up to two buttons. The URL must start with `https://`. Leave a label empty to remove its button.
 - **`CheckUpdates=no`** turns off the update check (also in the F12 window under *Options*).
 
