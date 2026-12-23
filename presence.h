@@ -14,6 +14,7 @@ struct Parts
     int hour = -1, minute = -1, wanted = 0; // in-game clock (-1 = unknown), wanted stars
     float speed = -1;                       // vehicle speed in m/s, -1 = none
     long long cash = -1, bank = -1, bag = -1; // dollars as the money HUD shows them, -1 = unknown
+    std::string build, buildVersion;        // the PC port running the game: "LarpCity", "v1.3.1" ("" = unknown)
     float progress = -1;                    // story completion % from the newest save, -1 = unknown
 };
 
@@ -24,6 +25,7 @@ struct LineStyle
     bool twelveHour = false, kmh = false;
     bool progressDecimal = true; // false: 46% instead of 45.5%
     bool hideArea = false;     // Preset=streamer: never say where you are
+    bool buildVersion = true;  // false: the port's name without its version
     bool changing = true;      // false leaves out the clock and speed (they change all the time)
     std::string cashFormat = "$%s", bankFormat = "Bank $%s", bagFormat = "Bag $%s", progressFormat = "%s complete";
 };

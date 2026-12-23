@@ -101,6 +101,7 @@ void load_settings()
              SettingValue("Separator"), SettingValue("StarText"), SettingValue("Button1Label"), SettingValue("ShowPC"), SettingValue("CheckUpdates"),
              SettingValue("CharacterPicture")};
 }
+std::string g_build_version;  // BuildVersion, kept like g_set
 void save(const char* section, const char* key, std::string& field, const std::string& value)
 {
     field = value;
@@ -113,6 +114,7 @@ LineStyle style_now()
     s.progressDecimal = _stricmp(g_decimal.c_str(), "no") != 0;
     s.kmh = !_stricmp(g_set.speed.c_str(), "kmh") || !_stricmp(g_set.speed.c_str(), "km/h");
     s.hideArea = !_stricmp(g_set.preset.c_str(), "streamer");
+    s.buildVersion = _stricmp(g_build_version.c_str(), "no") != 0;
     s.cashFormat = SettingValue("CashFormat"); s.bankFormat = SettingValue("BankFormat");
     s.bagFormat = SettingValue("BagFormat"); s.progressFormat = SettingValue("ProgressFormat");
     return s;
@@ -139,7 +141,7 @@ Parts example_parts()
     p.activity = "Driving through Vice City"; p.activityHidden = "Driving through Leonida";
     p.character = SettingValue("LuciaText"); p.region = "Vice City"; p.place = "Ocean Beach"; p.vehicle = "Bravado Bison";
     p.weather = "Sunny"; p.hour = 14; p.minute = 5; p.speed = 32.2f; p.wanted = 2;
-    p.cash = 1009; p.bank = 99097; p.bag = 480; p.progress = 45.5f;
+    p.cash = 1009; p.bank = 99097; p.bag = 480; p.progress = 45.5f; p.build = "LarpCity"; p.buildVersion = "v1.3.1";
     return p;
 }
 
@@ -419,6 +421,7 @@ const PartInfo kParts[] = {
     {"bank", "Bank", &ic::landmark, "Your bank balance"},
     {"bag", "Bag money", &ic::briefcase, "Only while you carry a bag"},
     {"progress", "Story %", &ic::book_open, "From your last save"},
+    {"build", "Build", &ic::settings, "The PC port you play on"},
 };
 const PartInfo* part_info(const std::string& token)
 {
@@ -549,6 +552,14 @@ void line_editor(int line)
             break;
         }
     if (remove >= 0) { tokens.erase(tokens.begin() + remove); store(tokens); }
+    // Build has a choice of its own, shown while it's on the line
+    for (auto& t : tokens)
+        if (!_stricmp(t.c_str(), "build"))
+        {
+            if (int i = option("Build", {"With version", "Name only"}, !_stricmp(g_build_version.c_str(), "no"), kWidth - 32); i >= 0)
+                save("Lines", "BuildVersion", g_build_version, i ? "no" : "yes");
+            break;
+        }
     // parts you can add
     x = 0;
     for (auto& part : kParts)
@@ -778,6 +789,7 @@ void show(bool visible)
         const HWND fg = GetForegroundWindow();
         if (fg != g_window) g_game = fg;
         load_settings();
+        g_build_version = SettingValue("BuildVersion");
         start_pictures();
         MONITORINFO mi{sizeof mi};  // centre on the game's monitor
         GetMonitorInfoW(MonitorFromWindow(g_game ? g_game : fg, MONITOR_DEFAULTTOPRIMARY), &mi);
