@@ -76,6 +76,7 @@ static Setting Settings[] = {
     { "Lines", "TimeFormat", "", "24h", ";    TimeFormat  24h (14:05) or 12h (2:05 PM)" },
     { "Lines", "SpeedUnit", "", "mph", ";    SpeedUnit   mph or kmh" },
     { "Lines", "ShowPC", "", "yes", ";    ShowPC      yes: Grand Theft Auto VI (PC)   no: Grand Theft Auto VI" },
+    { "Lines", "CharacterPicture", "", "yes", ";    CharacterPicture  yes: Jason's or Lucia's picture in the corner of the game logo   no: only the logo" },
     { "Text", "MenuText", "", "In the main menu",
         "4. CHANGE THE WORDS   (optional)\r\n"
         ";    {region} is replaced by the town or area you're in, {place} by the neighborhood, %s by the mission name." },
@@ -640,6 +641,7 @@ static Presence Read()
     if (!p.inGame) return { Get("MenuText"), "", "", "", Get("MenuText") };
     LineStyle s = StyleFromSettings();
     Presence r{ BuildLine(LineSpec(2), p, s), BuildLine(LineSpec(3), p, s), p.who == 'J' ? JasonImage : LuciaImage, p.who == 'J' ? JasonName : LuciaName };
+    if (!_stricmp(Get("CharacterPicture").c_str(), "no")) r.image = "";
     s.changing = false;
     r.key = BuildLine(LineSpec(2), p, s) + " | " + BuildLine(LineSpec(3), p, s);
     return r;
