@@ -91,11 +91,12 @@ enum class Page { Look, Lines, Options };
 Page g_page = Page::Look;
 
 // ---------- the settings this window edits: a local copy, written to the ini on every change ----------
-struct Local { std::string preset, line2, line3, time, speed, separator, star, button1, showPc, updates; } g_set;
+struct Local { std::string preset, line2, line3, time, speed, separator, star, button1, showPc, updates, picture; } g_set;
 void load_settings()
 {
     g_set = {SettingValue("Preset"), SettingValue("Line2"), SettingValue("Line3"), SettingValue("TimeFormat"), SettingValue("SpeedUnit"),
-             SettingValue("Separator"), SettingValue("StarText"), SettingValue("Button1Label"), SettingValue("ShowPC"), SettingValue("CheckUpdates")};
+             SettingValue("Separator"), SettingValue("StarText"), SettingValue("Button1Label"), SettingValue("ShowPC"), SettingValue("CheckUpdates"),
+             SettingValue("CharacterPicture")};
 }
 void save(const char* section, const char* key, std::string& field, const std::string& value)
 {
@@ -357,12 +358,15 @@ void discord_card(float width)
         const ImVec2 vi = g_title->CalcTextSizeA(22, FLT_MAX, 0, "VI");
         dl->AddText(g_title, 22, ImVec2((ia.x + ib.x - vi.x) / 2, (ia.y + ib.y - vi.y) / 2), col(kBrand), "VI");
     }
-    const float r = 11;
-    const ImVec2 bc(ib.x - 2, ib.y - 2);
-    dl->AddCircleFilled(bc, r + 2.5f, col(rgb(0x3a1360)), 32);
-    if (ImTextureID t = texture(g_pictures[parts.who == 'J' ? 1 : 2]))
-        dl->AddImageRounded(t, ImVec2(bc.x - r, bc.y - r), ImVec2(bc.x + r, bc.y + r), ImVec2(0, 0), ImVec2(1, 1), IM_COL32_WHITE, r);
-    else dl->AddCircleFilled(bc, r, col(kCoralPink), 32);
+    if (_stricmp(g_set.picture.c_str(), "no"))
+    {
+        const float r = 11;
+        const ImVec2 bc(ib.x - 2, ib.y - 2);
+        dl->AddCircleFilled(bc, r + 2.5f, col(rgb(0x3a1360)), 32);
+        if (ImTextureID t = texture(g_pictures[parts.who == 'J' ? 1 : 2]))
+            dl->AddImageRounded(t, ImVec2(bc.x - r, bc.y - r), ImVec2(bc.x + r, bc.y + r), ImVec2(0, 0), ImVec2(1, 1), IM_COL32_WHITE, r);
+        else dl->AddCircleFilled(bc, r, col(kCoralPink), 32);
+    }
 
     // text column
     const float tx = ib.x + 14, tw = e.x - pad - tx;
@@ -581,6 +585,8 @@ void page_options(float width)
 {
     if (int i = option("Game name", {"With (PC)", "Without"}, _stricmp(g_set.showPc.c_str(), "no") ? 0 : 1, width); i >= 0)
         save("Lines", "ShowPC", g_set.showPc, i ? "no" : "yes");
+    if (int i = option("Character picture", {"Show", "Hide"}, !_stricmp(g_set.picture.c_str(), "no"), width); i >= 0)
+        save("Lines", "CharacterPicture", g_set.picture, i ? "no" : "yes");
     if (int i = option("Clock", {"14:05", "2:05 PM"}, g_set.time == "12h", width); i >= 0)
         save("Lines", "TimeFormat", g_set.time, i ? "12h" : "24h");
     const bool kmh = !_stricmp(g_set.speed.c_str(), "kmh") || !_stricmp(g_set.speed.c_str(), "km/h");

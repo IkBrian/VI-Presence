@@ -63,7 +63,7 @@
 - **Missions and wanted stars:** 105 story missions by name (*Mission: Credit Check*), and one ★ per wanted star.
 - **Money and story progress:** your cash, bank balance and bag money (*$1,009 · Bank $99,097 · Bag $480*), and how far
   you are in the story (*45.5% complete*). Each character has their own money, like in the game.
-- **Jason or Lucia:** the text and the corner picture follow you within about 2 seconds when you switch.
+- **Jason or Lucia:** the text and the corner picture follow you within about 2 seconds when you switch. The picture can be hidden.
 - **In-game settings window (F12):** pick a look, build your own lines with clicks, and watch your Discord card update
   live. Every change applies right away. It also tells you when a new version is out.
 - **6 ready-made looks:** Default, Minimal, Clock, Driver, Full and Streamer (never shows where you are).
@@ -197,6 +197,7 @@ Separator=" · "
 TimeFormat=24h
 SpeedUnit=mph
 ShowPC=yes
+CharacterPicture=yes
 
 [Text]
 MenuText=In the main menu
@@ -230,6 +231,7 @@ CheckUpdates=yes
 
 - **`Separator`** goes between joined parts. Keep the quotes if it starts or ends with a space.
 - **`ShowPC=no`** shows *Grand Theft Auto VI* instead of *Grand Theft Auto VI (PC)*.
+- **`CharacterPicture=no`** leaves out the Jason or Lucia picture in the corner of the game logo (also in the F12 window under *Options*).
 - **`[Text]`** has every message, so you can reword anything. `%s` is the mission name, `{region}` the area you're in,
   and `RegionFallback` is used where there's no name (and always with `Preset=streamer`). In `CashFormat`, `BankFormat`
   and `BagFormat`, `%s` is the amount; in `ProgressFormat` it's the percentage.
