@@ -74,6 +74,7 @@ static Setting Settings[] = {
     { "Lines", "Line3", "", "character+stars", nullptr },
     { "Lines", "Separator", "", " \xC2\xB7 ", "3. EXTRAS\r\n;    Separator   what goes between joined parts" },
     { "Lines", "TimeFormat", "", "24h", ";    TimeFormat  24h (14:05) or 12h (2:05 PM)" },
+    { "Lines", "ProgressDecimal", "", "yes", ";    ProgressDecimal  yes: 45.5% complete   no: 46% complete" },
     { "Lines", "SpeedUnit", "", "mph", ";    SpeedUnit   mph or kmh" },
     { "Lines", "ShowPC", "", "yes", ";    ShowPC      yes: Grand Theft Auto VI (PC)   no: Grand Theft Auto VI" },
     { "Lines", "CharacterPicture", "", "yes", ";    CharacterPicture  yes: Jason's or Lucia's picture in the corner of the game logo   no: only the logo" },
@@ -422,6 +423,7 @@ static LineStyle StyleFromSettings()
 {
     LineStyle s;
     s.separator = Get("Separator"); s.star = Get("StarText"); s.twelveHour = Get("TimeFormat") == "12h";
+    s.progressDecimal = _stricmp(Get("ProgressDecimal").c_str(), "no") != 0;
     s.kmh = !_stricmp(Get("SpeedUnit").c_str(), "kmh") || !_stricmp(Get("SpeedUnit").c_str(), "km/h");
     s.hideArea = !_stricmp(Get("Preset").c_str(), "streamer");
     s.cashFormat = Get("CashFormat"); s.bankFormat = Get("BankFormat"); s.bagFormat = Get("BagFormat"); s.progressFormat = Get("ProgressFormat");
@@ -468,7 +470,7 @@ std::string BuildLine(const std::string& spec, const Parts& p, const LineStyle& 
         if (k == "cash" && p.cash >= 0) text = Fill(s.cashFormat, Dollars(p.cash));
         if (k == "bank" && p.bank >= 0) text = Fill(s.bankFormat, Dollars(p.bank));
         if (k == "bag" && p.bag > 0) text = Fill(s.bagFormat, Dollars(p.bag));  // nothing without a bag
-        if (k == "progress" && p.progress >= 0) { snprintf(b, sizeof b, "%.1f%%", p.progress); text = Fill(s.progressFormat, b); }
+        if (k == "progress" && p.progress >= 0) { snprintf(b, sizeof b, "%.*f%%", s.progressDecimal ? 1 : 0, p.progress); text = Fill(s.progressFormat, b); }
         if (!text.empty()) out += (out.empty() ? "" : s.separator) + text;
         part.clear();
     }
@@ -890,6 +892,7 @@ static DWORD WINAPI Run(LPVOID)
         pt.cash = 1009; pt.bank = 99097; pt.bag = 0; pt.progress = 45.54f;
         ok = ok && BuildLine("cash+bank+bag+progress", pt, ls) == "$1,009 | Bank $99,097 | 45.5% complete"
             && Dollars(0) == "0" && Dollars(999) == "999" && Dollars(1000) == "1,000" && Dollars(123456789) == "123,456,789";
+        ls.progressDecimal = false; ok = ok && BuildLine("progress", pt, ls) == "46% complete";
         pt.bag = 480; ls.bagFormat = "%s in bags"; ok = ok && BuildLine("bag", pt, ls) == "480 in bags";
         float bayside[3] = { -488, 1252, 5 }, lento[3] = { -2275.6f, -5709, 3 }, gellhorn[3] = { -6373.7f, 3844, 5 }, sea[3] = { 9000, 9000, 0 };
         Where b = WhereAt(bayside), k = WhereAt(lento), g = WhereAt(gellhorn), s = WhereAt(sea);

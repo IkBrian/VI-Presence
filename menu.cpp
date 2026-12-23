@@ -90,10 +90,13 @@ std::atomic<bool> g_visible{false};
 enum class Page { Look, Lines, Options };
 Page g_page = Page::Look;
 
+std::string g_decimal;  // ProgressDecimal, kept like g_set below
+
 // ---------- the settings this window edits: a local copy, written to the ini on every change ----------
 struct Local { std::string preset, line2, line3, time, speed, separator, star, button1, showPc, updates, picture; } g_set;
 void load_settings()
 {
+    g_decimal = SettingValue("ProgressDecimal");
     g_set = {SettingValue("Preset"), SettingValue("Line2"), SettingValue("Line3"), SettingValue("TimeFormat"), SettingValue("SpeedUnit"),
              SettingValue("Separator"), SettingValue("StarText"), SettingValue("Button1Label"), SettingValue("ShowPC"), SettingValue("CheckUpdates"),
              SettingValue("CharacterPicture")};
@@ -107,6 +110,7 @@ LineStyle style_now()
 {
     LineStyle s;
     s.separator = g_set.separator; s.star = g_set.star; s.twelveHour = g_set.time == "12h";
+    s.progressDecimal = _stricmp(g_decimal.c_str(), "no") != 0;
     s.kmh = !_stricmp(g_set.speed.c_str(), "kmh") || !_stricmp(g_set.speed.c_str(), "km/h");
     s.hideArea = !_stricmp(g_set.preset.c_str(), "streamer");
     s.cashFormat = SettingValue("CashFormat"); s.bankFormat = SettingValue("BankFormat");
@@ -489,6 +493,20 @@ void page_look(float width)
     }
 }
 
+// One option: its name on the left, the choices on the right.
+int option(const char* name, std::initializer_list<const char*> choices, int selected, float width)
+{
+    const float cw = 220;
+    const float y = ImGui::GetCursorPosY();
+    ImGui::SetCursorPosY(y + 8);
+    ImGui::TextUnformatted(name);
+    ImGui::SameLine(width - cw);
+    ImGui::SetCursorPosY(y);
+    const int i = segmented(name, choices, selected, cw);
+    ImGui::Dummy(ImVec2(0, 2));
+    return i;
+}
+
 void line_editor(int line)
 {
     std::string& spec = line == 2 ? g_set.line2 : g_set.line3;
@@ -522,6 +540,14 @@ void line_editor(int line)
         x += w + 6;
     }
     if (tokens.empty()) { ImGui::PushFont(g_small); ImGui::TextDisabled("Hidden: add a part below"); ImGui::PopFont(); }
+    // Story % has a choice of its own, shown while it's on the line
+    for (auto& t : tokens)
+        if (!_stricmp(t.c_str(), "progress"))
+        {
+            if (int i = option("Story %", {"45.5%", "46%"}, !_stricmp(g_decimal.c_str(), "no"), kWidth - 32); i >= 0)
+                save("Lines", "ProgressDecimal", g_decimal, i ? "no" : "yes");
+            break;
+        }
     if (remove >= 0) { tokens.erase(tokens.begin() + remove); store(tokens); }
     // parts you can add
     x = 0;
@@ -565,20 +591,6 @@ void page_lines()
     line_editor(2);
     ImGui::Dummy(ImVec2(0, 4));
     line_editor(3);
-}
-
-// One option: its name on the left, the choices on the right.
-int option(const char* name, std::initializer_list<const char*> choices, int selected, float width)
-{
-    const float cw = 220;
-    const float y = ImGui::GetCursorPosY();
-    ImGui::SetCursorPosY(y + 8);
-    ImGui::TextUnformatted(name);
-    ImGui::SameLine(width - cw);
-    ImGui::SetCursorPosY(y);
-    const int i = segmented(name, choices, selected, cw);
-    ImGui::Dummy(ImVec2(0, 2));
-    return i;
 }
 
 void page_options(float width)

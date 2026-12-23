@@ -22,6 +22,7 @@ struct LineStyle
 {
     std::string separator, star;
     bool twelveHour = false, kmh = false;
+    bool progressDecimal = true; // false: 46% instead of 45.5%
     bool hideArea = false;     // Preset=streamer: never say where you are
     bool changing = true;      // false leaves out the clock and speed (they change all the time)
     std::string cashFormat = "$%s", bankFormat = "Bank $%s", bagFormat = "Bag $%s", progressFormat = "%s complete";
