@@ -1,6 +1,7 @@
-// Which PC port (build) runs the game. Ports name themselves in up to four places, best first: the window caption
+// Which PC port (build) runs the game. Ports name themselves in up to five places, best first: the window caption
 // ("Game Title | LarpCity v1.3.1 60 fps ..."), BUILD.txt ("LarpMoreBetter 0.8.1 for Windows x64"), and for the
-// exe names that forks share, the README or folder. Else it's the exe's own name.
+// exe names that forks share, the product name inside its programs ("Larp More Better"), the README or folder.
+// Else it's the exe's own name.
 struct Build { std::string name, version; };
 struct BuildName { const char* find; const char* name; };
 
@@ -8,13 +9,13 @@ struct BuildName { const char* find; const char* name; };
 static const BuildName BuildExes[] = {
     {"bogdy", "VIctory Suspect"}, {"clancy", "Clancy"}, {"darner", "Darner"}, {"flint-vi", "Flint-VI"}, {"foolery-larp", "Thanos Larp"}, {"hyperport", "Hyperport"},
     {"jaxe", "JAXE"},
-    {"kelvaroq-engine", "Kelvaroq"}, {"kestrel-next", "Kestrel-Next"}, {"leila", "Leila"}, {"leonida", "Leonida"}, {"palmline", "Palmline"}, {"ravana", "Ravana"},
+    {"kelvaroq-engine", "Kelvaroq"}, {"kestrel-next", "Kestrel-Next"}, {"larpmorebetter", "larp-more-better"}, {"leila", "Leila"}, {"leonida", "Leonida"}, {"palmline", "Palmline"}, {"ravana", "Ravana"},
     {"revive-runtime", "ReVIve"}, {"tequila", "TEQUILA"}, {"thanos", "Thanos Larp"}, {"vcrr", "VCRR"}, {"victory", "VIctory"}, {"victory-amd", "VIctory Bogdy"},
     {"vodka", "VODKA"}, {"whiskey", "Whiskey"}, {"yotikz", "Yotikz"},
 };
 // larp.exe, victory.exe and vodka.exe are used by many ports: looked for in the README's title and the folder names, in this order
 static const BuildName BuildForks[] = {
-    {"larp-more-better", "LarpMoreBetter"}, {"larpmorebetter", "LarpMoreBetter"}, {"vodka-rdna", "VODKA-RDNA"}, {"whiskey", "Whiskey"},
+    {"larp-more-better", "larp-more-better"}, {"larpmorebetter", "larp-more-better"}, {"vodka-rdna", "VODKA-RDNA"}, {"whiskey", "Whiskey"},
     {"larp-amd", "larp-amd"}, {"gimzzy", "Gimzzy"}, {"larpcity", "LarpCity"}, {"cnf-larp-community", "LarpCity"}, {"cnf-larp", "CNF larp"},
     {"victory-suspect", "VIctory Suspect"}, {"bogdy", "VIctory Bogdy"}, {"ocean drive", "OceanDrive"}, {"oceandrive", "OceanDrive"}, {"sandbar", "VIctory-SandBar"}, {"foxhound", "FoxHound"},
     {"revictory", "ReVIctory"}, {"vividia", "VIvidia"}, {"victory-nvidia", "VIctory-NVIDIA"}, {"kilo-nvidia", "VIctory-NVIDIA"},
@@ -55,8 +56,23 @@ static Build BuildFromCaption(const std::string& caption)
     return b;
 }
 
-// exe: the port's full path; build, readme, versions: the start of its BUILD.txt, README.md and its version file or changelog
-static Build BuildFromFiles(const std::string& exe, const std::string& build, const std::string& readme, const std::string& versions)
+// The version info inside a port's program, one text per line, lower case and "-" for spaces: "productname\n\nlarp-more-better\n..."
+static std::string ProductInfo(const std::string& file)
+{
+    std::string s;
+    // read as data, so nothing in it runs. Not GetFileVersionInfo: ports and mods put their own version.dll beside the game
+    HMODULE m = LoadLibraryExA(file.c_str(), nullptr, LOAD_LIBRARY_AS_DATAFILE | LOAD_LIBRARY_AS_IMAGE_RESOURCE);
+    if (!m) return s;
+    if (HRSRC r = FindResourceA(m, MAKEINTRESOURCEA(1), MAKEINTRESOURCEA(16)))  // 16: RT_VERSION
+        if (auto t = (const wchar_t*)LockResource(LoadResource(m, r)))
+            for (DWORD i = 0; i < SizeofResource(m, r) / 2; i++)
+                if (t[i] < 128) s += !t[i] ? '\n' : t[i] == ' ' ? '-' : t[i] >= 'A' && t[i] <= 'Z' ? char(t[i] + 32) : char(t[i]);
+    FreeLibrary(m);
+    return s;
+}
+
+// exe: the port's full path; product: its ProductInfo; build, readme, versions: the start of its BUILD.txt, README.md and its version file or changelog
+static Build BuildFromFiles(const std::string& exe, const std::string& product, const std::string& build, const std::string& readme, const std::string& versions)
 {
     Build b;
     size_t slash = exe.rfind('\\') + 1, at = 0;
@@ -67,9 +83,11 @@ static Build BuildFromFiles(const std::string& exe, const std::string& build, co
     bool shared = !_stricmp(base.c_str(), "larp") || !_stricmp(base.c_str(), "victory") || !_stricmp(base.c_str(), "vodka");
     std::string where = readme.substr(0, readme.find_first_of("\r\n")) + folder;
     for (char& c : where) if (c >= 'A' && c <= 'Z') c += 32;
-    if (b.name.empty() && shared) for (auto& f : BuildForks) if (where.find(f.find) != std::string::npos) { b.name = f.name; break; }
+    for (const std::string& in : { product, where })
+        if (b.name.empty() && shared) for (auto& f : BuildForks) if (in.find(f.find) != std::string::npos) { b.name = f.name; break; }
     if (b.name.empty()) b.name = base;
-    for (const std::string& s : { build, versions, readme.substr(0, readme.find_first_of("\r\n")), folder }) if (b.version.empty()) b.version = FindVersion(s);
+    size_t v = product.find("productversion");
+    for (const std::string& s : { build, v == std::string::npos ? "" : product.substr(v), versions, readme.substr(0, readme.find_first_of("\r\n")), folder }) if (b.version.empty()) b.version = FindVersion(s);
     return b;
 }
 
@@ -97,7 +115,20 @@ static Build CurrentBuild()
         };
         std::string versions = read("installed-version.txt") + "\n" + read("VERSION") + "\n", log = "\n" + read("CHANGELOG.md");
         for (size_t i = 0; (i = log.find("\n## ", i)) != std::string::npos; i++) versions += log.substr(i, log.find('\n', i + 1) - i);
-        files = BuildFromFiles(path, read("BUILD.txt"), read("README.md"), versions);
+        // the first program beside the game (its launcher) that names a known port
+        std::string product;
+        for (auto& d : dirs)
+        {
+            WIN32_FIND_DATAA f; HANDLE h = product.empty() ? FindFirstFileA((d + "\\*.exe").c_str(), &f) : INVALID_HANDLE_VALUE;
+            if (h == INVALID_HANDLE_VALUE) continue;
+            do
+            {
+                std::string info = ProductInfo(d + "\\" + f.cFileName);
+                for (auto& k : BuildForks) if (info.find(k.find) != std::string::npos) { product = info; break; }
+            } while (product.empty() && FindNextFileA(h, &f));
+            FindClose(h);
+        }
+        files = BuildFromFiles(path, product, read("BUILD.txt"), read("README.md"), versions);
     }
     if (caption.name.empty())
         EnumWindows([](HWND w, LPARAM out) -> BOOL {

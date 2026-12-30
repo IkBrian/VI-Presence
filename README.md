@@ -198,6 +198,7 @@ Line2=activity
 Line3=character+stars
 Separator=" · "
 BuildVersion=yes
+BuildName=
 TimeFormat=24h
 ProgressDecimal=yes
 SpeedUnit=mph
@@ -236,6 +237,7 @@ CheckUpdates=yes
 
 - **`Separator`** goes between joined parts. Keep the quotes if it starts or ends with a space.
 - **`BuildVersion=no`** shows only your port's name, without its version (also in the F12 window, under the Build part in *Lines*).
+- **`BuildName=`** is for your own port name, if the one it finds is wrong. Empty finds it for you.
 - **`ProgressDecimal=no`** shows *46% complete* instead of *45.5% complete* (also in the F12 window, under the Story % part in *Lines*).
 - **`ShowPC=no`** shows *Grand Theft Auto VI* instead of *Grand Theft Auto VI (PC)*.
 - **`CharacterPicture=no`** leaves out the Jason or Lucia picture in the corner of the game logo (also in the F12 window under *Options*).
@@ -283,7 +285,7 @@ CheckUpdates=yes
 - **Local only:** it talks to Discord through the Discord app on your PC and collects nothing. The only downloads are the
   card pictures in the F12 window, from the same links Discord shows, and one update check on GitHub per game start
   (which you can turn off). Story % is read from your own save file, which never leaves your PC. The Build part only
-  reads your port's window title and a few text files in its folder.
+  reads your port's window title, a few text files in its folder and the product name of the programs there.
 - **Verifiable downloads:** every release is built by GitHub Actions from the tagged source, with a `SHA256SUMS.txt`
   and a [build attestation](https://github.com/IkBrian/VI-Presence/attestations). Check a download with
   `gh attestation verify VI-Presence.dll --repo IkBrian/VI-Presence`.
