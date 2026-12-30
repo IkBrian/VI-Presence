@@ -119,7 +119,7 @@ static const std::string& Get(const char* key)
 // ------------------
 
 // ---- game memory (only for this exact game build; other builds get the basic presence) ----
-static const DWORD GameImageSize    = 184995840;  // game_scarlett_master.exe 1.0.2.1
+static const DWORD GameImageSize    = 184995840;  // game_scarlett_master.exe 1.0.2.1; native ports add their own code after the game's, so theirs is larger
 static const DWORD GameTimestamp    = 0x6AF783D4;
 static const DWORD PartnerGetterRva = 0x045174B0; // PLAYER::_GET_PARTNER_PLAYER_CHARACTER_HASH: mov rax,[rip+d]; test rax,rax; je; mov eax,[rax+138h]; ret
 static const DWORD MissionSetterRva = 0x03E95DE0; // SET_MISSION_FLAG setter: cmp [rip+d],cl; je +6; mov [rip+d],cl; ret
@@ -185,7 +185,7 @@ static BYTE* FindGame()
             dos.e_lfanew <= 0 || dos.e_lfanew > 0x800) continue;
         IMAGE_NT_HEADERS64 nt;
         if (SafeCopy(&nt, (BYTE*)m.BaseAddress + dos.e_lfanew, sizeof nt) && nt.Signature == IMAGE_NT_SIGNATURE &&
-            nt.FileHeader.TimeDateStamp == GameTimestamp && nt.OptionalHeader.SizeOfImage == GameImageSize)
+            nt.FileHeader.TimeDateStamp == GameTimestamp && nt.OptionalHeader.SizeOfImage >= GameImageSize)
             return (BYTE*)m.BaseAddress;
     }
     return nullptr;
