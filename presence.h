@@ -4,8 +4,8 @@
 #include <string>
 #endif
 
-#define VI_PRESENCE_VERSION "1.6.0"  // also the release tag (v1.6.0); the update check compares against it
-#define VI_PRESENCE_VERSION_NUMBERS 1,6,0,0  // the same version, for the DLL's file properties
+#define VI_PRESENCE_VERSION "1.6.1"  // also the release tag (v1.6.1); the update check compares against it
+#define VI_PRESENCE_VERSION_NUMBERS 1,6,1,0  // the same version, for the DLL's file properties
 
 // Everything a status line can show, as read from the game on the last poll.
 struct Parts
