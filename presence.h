@@ -1,8 +1,11 @@
 // Shared by VI-Presence.cpp (reads the game, talks to Discord) and menu.cpp (the F12 settings window).
 #pragma once
+#ifndef RC_INVOKED  // VI-Presence.rc only needs the version
 #include <string>
+#endif
 
 #define VI_PRESENCE_VERSION "1.6.0"  // also the release tag (v1.6.0); the update check compares against it
+#define VI_PRESENCE_VERSION_NUMBERS 1,6,0,0  // the same version, for the DLL's file properties
 
 // Everything a status line can show, as read from the game on the last poll.
 struct Parts

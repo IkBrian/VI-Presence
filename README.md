@@ -270,6 +270,10 @@ CheckUpdates=yes
   fullscreen.
 - **Money or story % doesn't show:** money shows once you're in the game (not in the main menu), and bag money only
   while you carry a bag. Story % comes from your last save, so save once if it's missing.
+- **My antivirus flags the DLL:** several scanners, Microsoft Defender included, flag some releases. We believe these are
+  false positives ([#5](https://github.com/IkBrian/VI-Presence/issues/5)). Only download from the
+  [releases page](https://github.com/IkBrian/VI-Presence/releases), and check that your file was built from this source with
+  `gh attestation verify VI-Presence.dll --repo IkBrian/VI-Presence`. You can also build it yourself.
 - **Something else:** look in `mods\VI-Presence.log` and [open an issue](https://github.com/IkBrian/VI-Presence/issues)
   with it.
 
@@ -379,7 +383,10 @@ build.bat
 - Game memory research and the mission list come from **[VISE](https://github.com/letilav0/VISE)** (MIT).
 - Vehicle names come from **[gta6master](https://github.com/oakboat/gta6master)** (MIT).
 - The character picture option, Story % without a decimal and the Build part were added by
-  **[Smiiiles](https://github.com/Smiiiles)** ([#2](https://github.com/IkBrian/VI-Presence/pull/2), [#3](https://github.com/IkBrian/VI-Presence/pull/3), [#4](https://github.com/IkBrian/VI-Presence/pull/4)).
+  **[Smiiiles](https://github.com/Smiiiles)** ([#2](https://github.com/IkBrian/VI-Presence/pull/2), [#3](https://github.com/IkBrian/VI-Presence/pull/3), [#4](https://github.com/IkBrian/VI-Presence/pull/4)),
+  who also added support for native ports with a larger game image ([#6](https://github.com/IkBrian/VI-Presence/pull/6)) and
+  better port names with `BuildName` ([#7](https://github.com/IkBrian/VI-Presence/pull/7)), and reported the antivirus false
+  positives ([#5](https://github.com/IkBrian/VI-Presence/issues/5)).
 - See [`THIRD_PARTY_NOTICES.txt`](THIRD_PARTY_NOTICES.txt) for all licenses.
 - Made by **[IkBrian](https://github.com/IkBrian)**.
 

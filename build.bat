@@ -16,6 +16,7 @@ set FLAGS=/nologo /O2 /MT /EHsc /std:c++20 /utf-8 /DNOMINMAX /Foobj\ /I%IMGUI% /
 set IMGUI_SRC=%IMGUI%\imgui.cpp %IMGUI%\imgui_draw.cpp %IMGUI%\imgui_tables.cpp %IMGUI%\imgui_widgets.cpp %IMGUI%\backends\imgui_impl_win32.cpp %IMGUI%\backends\imgui_impl_dx11.cpp %IMGUI%\backends\imgui_impl_opengl2.cpp
 if not exist obj\imgui_impl_opengl2.obj (cl %FLAGS% /c %IMGUI_SRC% || exit /b 1)
 cl %FLAGS% /c VI-Presence.cpp menu.cpp || exit /b 1
-link /nologo /DLL /OUT:VI-Presence.dll obj\*.obj kernel32.lib user32.lib gdi32.lib shell32.lib d3d11.lib dxgi.lib dwmapi.lib d3dcompiler.lib urlmon.lib ole32.lib windowscodecs.lib opengl32.lib ws2_32.lib delayimp.lib /DELAYLOAD:d3d11.dll /DELAYLOAD:d3dcompiler_47.dll || exit /b 1
+rc /nologo /fo obj\VI-Presence.res VI-Presence.rc || exit /b 1
+link /nologo /DLL /OUT:VI-Presence.dll obj\*.obj obj\VI-Presence.res kernel32.lib user32.lib gdi32.lib shell32.lib d3d11.lib dxgi.lib dwmapi.lib d3dcompiler.lib urlmon.lib ole32.lib windowscodecs.lib opengl32.lib ws2_32.lib delayimp.lib /DELAYLOAD:d3d11.dll /DELAYLOAD:d3dcompiler_47.dll || exit /b 1
 del VI-Presence.exp VI-Presence.lib 2>nul
 if defined VODKA_DIR copy /y VI-Presence.dll "%VODKA_DIR%\mods\" >nul && echo Installed to %VODKA_DIR%\mods
