@@ -75,6 +75,7 @@ static Setting Settings[] = {
     { "Lines", "Line3", "", "character+stars", nullptr },
     { "Lines", "Separator", "", " \xC2\xB7 ", "3. EXTRAS\r\n;    Separator   what goes between joined parts" },
     { "Lines", "BuildVersion", "", "yes", ";    BuildVersion  yes: LarpCity v1.3.1   no: LarpCity" },
+    { "Lines", "BuildName", "", "", ";    BuildName   your own name for the port, if the found one is wrong   (nothing after the =: find it)" },
     { "Lines", "TimeFormat", "", "24h", ";    TimeFormat  24h (14:05) or 12h (2:05 PM)" },
     { "Lines", "ProgressDecimal", "", "yes", ";    ProgressDecimal  yes: 45.5% complete   no: 46% complete" },
     { "Lines", "SpeedUnit", "", "mph", ";    SpeedUnit   mph or kmh" },
@@ -617,7 +618,7 @@ static Parts ReadParts()
     p.wanted = pl.wanted;
     ReadMoney(p);
     p.progress = StoryProgress();
-    Build build = CurrentBuild(); p.build = build.name; p.buildVersion = build.version;
+    Build build = CurrentBuild(); p.build = Get("BuildName").empty() ? build.name : Get("BuildName"); p.buildVersion = build.version;
     if (clockHours && (!SafeCopy(&p.hour, clockHours, 4) || !SafeCopy(&p.minute, clockMinutes, 4))) p.hour = p.minute = -1;
     p.character = Get(p.who == 'J' ? "JasonText" : "LuciaText");
     std::string activity = Get(pl.travel == Travel::Fly ? "FlyingText" : pl.travel == Travel::Sail ? "SailingText"
@@ -903,11 +904,13 @@ static DWORD WINAPI Run(LPVOID)
         pt.build = "LarpCity"; pt.buildVersion = "v1.3.1"; ok = ok && BuildLine("build", pt, ls) == "LarpCity v1.3.1";
         ls.buildVersion = false; ok = ok && BuildLine("build", pt, ls) == "LarpCity";
         Build c = BuildFromCaption("Game Title | LarpCity v1.3.1-rc.3 60 fps 16.6 ms/frame"), l = BuildFromCaption("Game Title | larp 60 fps 16.6 ms/frame"),
-            f = BuildFromFiles("D:\\Ports\\x\\bin\\larp-znver5.exe", "LarpMoreBetter 0.8.1 for Windows x64\nversion=0.8.1", "", ""),
-            v = BuildFromFiles("D:\\Game 1.0.2.1\\vodka-rdna\\target\\release\\vodka.exe", "", "# VODKA", "\n## 1.5.0-pre.2 - x"),
-            t = BuildFromFiles("D:\\t\\runner\\tequila.exe", "build: TEQUILA-3.1.1\nrelease: 3.1.1", "", "");
+            f = BuildFromFiles("D:\\Ports\\x\\bin\\larp-znver5.exe", "", "LarpMoreBetter 0.8.1 for Windows x64\nversion=0.8.1", "", ""),
+            v = BuildFromFiles("D:\\Game 1.0.2.1\\vodka-rdna\\target\\release\\vodka.exe", "", "", "# VODKA", "\n## 1.5.0-pre.2 - x"),
+            t = BuildFromFiles("D:\\t\\runner\\tequila.exe", "", "build: TEQUILA-3.1.1\nrelease: 3.1.1", "", ""),
+            h = BuildFromFiles("D:\\Ports\\Mine\\larp.exe", "companyname\n\nlarp-more-better\nproductversion\n\n0.9.1\n", "", "", "");
         ok = ok && c.name == "LarpCity" && c.version == "v1.3.1-rc.3" && l.name.empty() && f.name == "LarpMoreBetter" && f.version == "v0.8.1"
-            && v.name == "VODKA-RDNA" && v.version == "v1.5.0-pre.2" && t.name == "tequila" && t.version == "v3.1.1";
+            && v.name == "VODKA-RDNA" && v.version == "v1.5.0-pre.2" && t.name == "tequila" && t.version == "v3.1.1"
+            && h.name == "larp-more-better" && h.version == "v0.9.1";
         float bayside[3] = { -488, 1252, 5 }, lento[3] = { -2275.6f, -5709, 3 }, gellhorn[3] = { -6373.7f, 3844, 5 }, sea[3] = { 9000, 9000, 0 };
         Where b = WhereAt(bayside), k = WhereAt(lento), g = WhereAt(gellhorn), s = WhereAt(sea);
         ok = ok && !strcmp(b.area, "Vice City") && !strcmp(b.place, "Bayside") && !strcmp(k.area, "Key Lento") && !strcmp(k.water, "Gambit Bay")
